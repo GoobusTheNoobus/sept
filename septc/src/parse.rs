@@ -1,0 +1,229 @@
+use std::thread::current;
+
+use crate::diagnostic::Diagnostic;
+
+#[derive(Debug)]
+enum TokenKind {
+    EndOfFile,
+    Integer,
+    Float,
+
+    Plus,
+    Minus,
+    Star,
+    Slash,
+
+    LeftParenth,
+    RightParenth,
+}
+
+#[derive(Debug)]
+pub struct Token {
+    text: String,
+    start: usize,
+    end: usize,
+
+    kind: TokenKind,
+}
+
+impl Token {
+    pub fn new(text: &str, start: usize, end: usize, kind: TokenKind) -> Self {
+        Self {
+            text: String::from(text),
+            start,
+            end,
+            kind,
+        }
+    }
+}
+
+pub struct Lexer {
+    text: Vec<char>,
+    pos: usize,
+    diagnostics: Vec<Diagnostic>,
+    tokens: Vec<Token>,
+
+    filename: String,
+}
+
+impl Lexer {
+    pub fn new(text: String, filename: String) -> Self {
+        Self {
+            text: text.chars().collect(),
+            pos: 0,
+            diagnostics: Vec::new(),
+            tokens: Vec::new(),
+            filename,
+        }
+    }
+
+    pub fn lex(&mut self) -> Result<Vec<Token>, Vec<Diagnostic>> {
+        while !self.end() {
+            if self.peek().is_whitespace() {
+                self.next();
+                continue;
+            }
+
+            if self.try_lex_num() {
+                continue;
+            }
+
+            if self.try_lex_symbol() {
+                continue;
+            }
+
+            self.diagnostics.push(Diagnostic::new(
+                format_args!("unexpected character '{}'", self.peek()),
+                &self.filename,
+                self.pos,
+                self.pos + 1,
+            ));
+
+            self.next();
+        }
+
+        if self.diagnostics.len() > 0 {
+            return Err(std::mem::take(&mut self.diagnostics));
+        }
+
+        self.tokens
+            .push(Token::new("", self.pos, self.pos, TokenKind::EndOfFile));
+        Ok(std::mem::take(&mut self.tokens))
+    }
+
+    // returns true if it successfully lexed a number
+    fn try_lex_num(&mut self) -> bool {
+        // isn't a number
+        if !self.peek().is_numeric() {
+            return false;
+        }
+
+        let mut text = String::new();
+        let start = self.pos;
+
+        let mut dots = 0;
+        while !self.end() && (self.peek().is_numeric() || self.peek() == '.') {
+            let cur = self.next();
+            text.push(cur);
+
+            if cur == '.' {
+                dots += 1;
+            }
+        }
+
+        let end = self.pos;
+
+        if dots > 1 {
+            self.diagnostics.push(Diagnostic::new(
+                format_args!("too many dots in string literal"),
+                &self.filename,
+                start,
+                end,
+            ));
+        }
+
+        self.tokens.push(Token::new(
+            &text,
+            start,
+            end,
+            if dots == 0 {
+                TokenKind::Integer
+            } else {
+                TokenKind::Float
+            },
+        ));
+
+        true
+    }
+
+    fn try_lex_symbol(&mut self) -> bool {
+        match self.peek() {
+            '(' => {
+                self.tokens.push(Token::new(
+                    "(",
+                    self.pos,
+                    self.pos + 1,
+                    TokenKind::LeftParenth,
+                ));
+                self.next();
+                true
+            }
+
+            ')' => {
+                self.tokens.push(Token::new(
+                    ")",
+                    self.pos,
+                    self.pos + 1,
+                    TokenKind::RightParenth,
+                ));
+                self.next();
+                true
+            }
+
+            '+' => {
+                self.tokens
+                    .push(Token::new("+", self.pos, self.pos + 1, TokenKind::Plus));
+                self.next();
+                true
+            }
+
+            '-' => {
+                self.tokens
+                    .push(Token::new("-", self.pos, self.pos + 1, TokenKind::Minus));
+                self.next();
+                true
+            }
+
+            '*' => {
+                self.tokens
+                    .push(Token::new("*", self.pos, self.pos + 1, TokenKind::Star));
+                self.next();
+                true
+            }
+
+            '/' => {
+                // double slash = comment
+                if self.peek_offset(1) == '/' {
+                    self.skip_commment();
+                    return true;
+                }
+
+                self.tokens
+                    .push(Token::new("/", self.pos, self.pos + 1, TokenKind::Slash));
+                self.next();
+                true
+            }
+
+            _ => false,
+        }
+    }
+
+    fn skip_commment(&mut self) -> () {
+        while !self.end() && self.peek() != '\n' {
+            self.next();
+        }
+    }
+
+    fn end(&self) -> bool {
+        self.pos >= self.text.len()
+    }
+
+    fn peek(&self) -> char {
+        self.text.get(self.pos).copied().unwrap_or('\0')
+    }
+
+    fn peek_offset(&self, offset: usize) -> char {
+        self.text.get(self.pos + offset).copied().unwrap_or('\0')
+    }
+
+    fn next(&mut self) -> char {
+        let cur = self.peek();
+        self.pos += 1;
+
+        cur
+    }
+
+    fn next_multiple(&mut self, offset: usize) -> () {
+        self.pos += offset;
+    }
+}
