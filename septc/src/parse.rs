@@ -1,9 +1,16 @@
-use std::thread::current;
+use std::{
+    fmt::format,
+    num::{IntErrorKind, ParseIntError},
+    thread::current,
+};
 
-use crate::diagnostic::Diagnostic;
+use crate::{
+    ast::{ASTExpression, ASTKind, ASTProgram},
+    diagnostic::Diagnostic,
+};
 
-#[derive(Debug)]
-enum TokenKind {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TokenKind {
     EndOfFile,
     Integer,
     Float,
@@ -35,6 +42,14 @@ impl Token {
             kind,
         }
     }
+
+    pub fn repr(&self) -> String {
+        if self.kind == TokenKind::EndOfFile {
+            "EOF".to_string()
+        } else {
+            format!("'{}'", self.text)
+        }
+    }
 }
 
 pub struct Lexer {
@@ -47,13 +62,13 @@ pub struct Lexer {
 }
 
 impl Lexer {
-    pub fn new(text: String, filename: String) -> Self {
+    pub fn new(text: &str, filename: &str) -> Self {
         Self {
             text: text.chars().collect(),
             pos: 0,
             diagnostics: Vec::new(),
             tokens: Vec::new(),
-            filename,
+            filename: String::from(filename),
         }
     }
 
@@ -73,7 +88,7 @@ impl Lexer {
             }
 
             self.diagnostics.push(Diagnostic::new(
-                format_args!("unexpected character '{}'", self.peek()),
+                format!("unexpected character '{}'", self.peek()),
                 &self.filename,
                 self.pos,
                 self.pos + 1,
@@ -115,7 +130,7 @@ impl Lexer {
 
         if dots > 1 {
             self.diagnostics.push(Diagnostic::new(
-                format_args!("too many dots in string literal"),
+                format!("too many dots in string literal"),
                 &self.filename,
                 start,
                 end,
@@ -225,5 +240,225 @@ impl Lexer {
 
     fn next_multiple(&mut self, offset: usize) -> () {
         self.pos += offset;
+    }
+}
+
+pub struct Parser {
+    tokens: Vec<Token>,
+    pos: usize,
+
+    diagnostics: Vec<Diagnostic>,
+    filename: String,
+}
+
+impl Parser {
+    pub fn new(source: &str, filename: &str) -> Self {
+        let mut lexer = Lexer::new(source, filename);
+        match lexer.lex() {
+            Ok(tokens) => {
+                return Self {
+                    tokens,
+                    pos: 0,
+                    diagnostics: Vec::new(),
+                    filename: String::from(filename),
+                };
+            }
+            Err(diagnostics) => {
+                return Self {
+                    tokens: Vec::new(),
+                    pos: 0,
+                    diagnostics,
+                    filename: String::from(filename),
+                };
+            }
+        };
+    }
+
+    pub fn parse(&mut self) -> Result<ASTProgram, Vec<Diagnostic>> {
+        if !self.diagnostics.is_empty() {
+            return Err(std::mem::take(&mut self.diagnostics));
+        }
+
+        let mut ast = ASTProgram::new();
+
+        while !self.end() {
+            ast.nodes.push(self.parse_expr());
+        }
+
+        if !self.diagnostics.is_empty() {
+            return Err(std::mem::take(&mut self.diagnostics));
+        }
+
+        Ok(ast)
+    }
+
+    fn parse_expr(&mut self) -> ASTExpression {
+        // wrapper around the lowest precedence available
+        self.parse_add()
+    }
+
+    fn parse_add(&mut self) -> ASTExpression {
+        let mut lhs = self.parse_multi();
+        let start = lhs.start;
+
+        while !self.end()
+            && (self.peek().kind == TokenKind::Plus || self.peek().kind == TokenKind::Minus)
+        {
+            let op = self.next().kind;
+
+            let rhs = self.parse_multi();
+            let end = rhs.end;
+
+            lhs = ASTExpression::binary(lhs, rhs, op, start, end);
+        }
+
+        lhs
+    }
+
+    fn parse_multi(&mut self) -> ASTExpression {
+        let mut lhs = self.parse_unary();
+        let start = lhs.start;
+
+        while !self.end()
+            && (self.peek().kind == TokenKind::Star || self.peek().kind == TokenKind::Slash)
+        {
+            let op = self.next().kind;
+
+            let rhs = self.parse_unary();
+            let end = rhs.end;
+
+            lhs = ASTExpression::binary(lhs, rhs, op, start, end);
+        }
+
+        lhs
+    }
+
+    fn parse_unary(&mut self) -> ASTExpression {
+        if !self.end()
+            && (self.peek().kind == TokenKind::Plus || self.peek().kind == TokenKind::Minus)
+        {
+            let start = self.peek().start;
+            let op = self.next().kind;
+            let expr = self.parse_expr();
+            let end = expr.end;
+
+            ASTExpression::unary(expr, op, start, end)
+        } else {
+            self.parse_primary()
+        }
+    }
+
+    fn parse_primary(&mut self) -> ASTExpression {
+        let start = self.peek().start;
+        let end = self.peek().end;
+
+        match self.peek().kind {
+            TokenKind::Integer => ASTExpression::int(
+                match self.next().text.parse::<i32>() {
+                    Ok(int) => int,
+                    Err(err) => {
+                        self.diagnostics.push(Diagnostic::new(
+                            format!("invalid integer literal"),
+                            &self.filename,
+                            start,
+                            end,
+                        ));
+                        0
+                    }
+                },
+                start,
+                end,
+            ),
+
+            TokenKind::Float => ASTExpression::float(
+                match self.next().text.parse::<f64>() {
+                    Ok(float) => float,
+                    Err(err) => {
+                        self.diagnostics.push(Diagnostic::new(
+                            format!("invalid float literal"),
+                            &self.filename,
+                            start,
+                            end,
+                        ));
+                        0.0
+                    }
+                },
+                start,
+                end,
+            ),
+
+            TokenKind::LeftParenth => {
+                self.next();
+
+                let expr = self.parse_expr();
+
+                match self.expect(TokenKind::RightParenth) {
+                    Ok(_) => {}
+                    Err(token) => {
+                        let d = Diagnostic::new(
+                            format!("expected ')', found {}", &token.repr()),
+                            &self.filename,
+                            start,
+                            end,
+                        );
+                        self.diagnostics.push(d);
+                    }
+                };
+
+                expr
+            }
+
+            _ => {
+                let text = self.next().repr();
+
+                self.diagnostics.push(Diagnostic::new(
+                    format!("expected expression, found {}", text),
+                    &self.filename,
+                    start,
+                    end,
+                ));
+                ASTExpression::error(start, end)
+            }
+        }
+    }
+
+    fn end(&self) -> bool {
+        self.pos >= self.tokens.len() - 1 // exclude eof
+    }
+
+    fn peek(&self) -> &Token {
+        if self.pos > self.tokens.len() - 1 {
+            // return end of file
+            return &self.tokens[self.tokens.len() - 1];
+        }
+
+        &self.tokens[self.pos]
+    }
+
+    fn peek_offset(&self, offset: usize) -> &Token {
+        if self.pos + offset > self.tokens.len() - 1 {
+            // return end of file
+            return &self.tokens[self.tokens.len() - 1];
+        }
+
+        &self.tokens[self.pos + offset]
+    }
+
+    fn next(&mut self) -> &Token {
+        self.pos += 1;
+        &self.tokens[self.pos - 1]
+    }
+
+    fn next_multiple(&mut self, offset: usize) -> () {
+        self.pos += offset;
+    }
+
+    fn expect(&mut self, kind: TokenKind) -> Result<(), &Token> {
+        if self.peek().kind == kind {
+            self.next();
+            return Ok(());
+        }
+
+        Err(self.peek())
     }
 }

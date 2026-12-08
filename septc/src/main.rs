@@ -1,3 +1,4 @@
+mod ast;
 mod diagnostic;
 mod parse;
 
@@ -31,8 +32,8 @@ fn repl() -> Result<(), ()> {
                     break;
                 }
 
-                let mut lexer = parse::Lexer::new(input.clone(), String::from("$REPL"));
-                let tokens = match lexer.lex() {
+                let mut parser = parse::Parser::new(&input, "$REPL");
+                let program = match parser.parse() {
                     Ok(tokens) => tokens,
                     Err(diagnostics) => {
                         report(&diagnostics, &input.clone());
@@ -40,7 +41,7 @@ fn repl() -> Result<(), ()> {
                     }
                 };
 
-                println!("{:#?}", tokens);
+                println!("{:#?}", program);
             }
 
             Err(rustyline::error::ReadlineError::Interrupted) => {

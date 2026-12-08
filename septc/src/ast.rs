@@ -1,0 +1,94 @@
+use crate::parse::TokenKind;
+
+#[derive(Debug)]
+pub enum ASTKind {
+    Integer {
+        value: i32,
+    },
+    Float {
+        value: f64,
+    },
+    BinaryExpression {
+        lhs: Box<ASTExpression>,
+        rhs: Box<ASTExpression>,
+        op: TokenKind,
+    },
+    UnaryExpression {
+        expr: Box<ASTExpression>,
+        op: TokenKind,
+    },
+    Error,
+}
+
+#[derive(Debug)]
+pub struct ASTExpression {
+    pub kind: ASTKind,
+    pub start: usize,
+    pub end: usize,
+}
+
+impl ASTExpression {
+    pub fn int(value: i32, start: usize, end: usize) -> Self {
+        Self {
+            kind: ASTKind::Integer { value },
+            start,
+            end,
+        }
+    }
+
+    pub fn float(value: f64, start: usize, end: usize) -> Self {
+        Self {
+            kind: ASTKind::Float { value },
+            start,
+            end,
+        }
+    }
+
+    pub fn binary(
+        lhs: ASTExpression,
+        rhs: ASTExpression,
+        op: TokenKind,
+        start: usize,
+        end: usize,
+    ) -> Self {
+        Self {
+            kind: ASTKind::BinaryExpression {
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+                op,
+            },
+            start,
+            end,
+        }
+    }
+
+    pub fn unary(expr: ASTExpression, op: TokenKind, start: usize, end: usize) -> Self {
+        Self {
+            kind: ASTKind::UnaryExpression {
+                expr: Box::new(expr),
+                op,
+            },
+            start,
+            end,
+        }
+    }
+
+    pub fn error(start: usize, end: usize) -> Self {
+        Self {
+            kind: ASTKind::Error,
+            start,
+            end,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct ASTProgram {
+    pub nodes: Vec<ASTExpression>,
+}
+
+impl ASTProgram {
+    pub fn new() -> Self {
+        ASTProgram { nodes: Vec::new() }
+    }
+}

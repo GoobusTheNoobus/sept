@@ -8,9 +8,9 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
-    pub fn new(message: std::fmt::Arguments, filename: &str, start: usize, end: usize) -> Self {
+    pub fn new(message: String, filename: &str, start: usize, end: usize) -> Self {
         Self {
-            message: message.to_string(),
+            message: message,
             filename: String::from(filename),
             start,
             end,
