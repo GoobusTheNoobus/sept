@@ -1,11 +1,11 @@
 mod ast;
 mod diagnostic;
+mod interpreter;
 mod parse;
 
-use rustyline::error;
 use std::process::ExitCode;
 
-use crate::diagnostic::report;
+use crate::{diagnostic::report_compilation_error, interpreter::Value};
 
 fn repl() -> Result<(), ()> {
     println!("sept compiler interactive shell");
@@ -36,12 +36,22 @@ fn repl() -> Result<(), ()> {
                 let program = match parser.parse() {
                     Ok(tokens) => tokens,
                     Err(diagnostics) => {
-                        report(&diagnostics, &input.clone());
+                        report_compilation_error(&diagnostics, &input.clone());
                         continue;
                     }
                 };
 
-                println!("{:#?}", program);
+                let mut interpreter = interpreter::Interpreter::new();
+                let last_value = match interpreter.run(&program) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        continue;
+                    }
+                };
+
+                if !matches!(last_value, Value::VoidType) {
+                    println!("{last_value}");
+                }
             }
 
             Err(rustyline::error::ReadlineError::Interrupted) => {

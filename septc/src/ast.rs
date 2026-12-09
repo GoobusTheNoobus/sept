@@ -85,10 +85,16 @@ impl ASTExpression {
 #[derive(Debug)]
 pub struct ASTProgram {
     pub nodes: Vec<ASTExpression>,
+    pub filename: String,
+    pub source: String,
 }
 
 impl ASTProgram {
-    pub fn new() -> Self {
-        ASTProgram { nodes: Vec::new() }
+    pub fn new(filename: &str, source: &str) -> Self {
+        ASTProgram {
+            nodes: Vec::new(),
+            filename: filename.to_string(),
+            source: source.to_string(),
+        }
     }
 }

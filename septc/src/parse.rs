@@ -1,11 +1,5 @@
-use std::{
-    fmt::format,
-    num::{IntErrorKind, ParseIntError},
-    thread::current,
-};
-
 use crate::{
-    ast::{ASTExpression, ASTKind, ASTProgram},
+    ast::{ASTExpression, ASTProgram},
     diagnostic::Diagnostic,
 };
 
@@ -238,12 +232,14 @@ impl Lexer {
         cur
     }
 
+    #[allow(dead_code)]
     fn next_multiple(&mut self, offset: usize) -> () {
         self.pos += offset;
     }
 }
 
 pub struct Parser {
+    source: String,
     tokens: Vec<Token>,
     pos: usize,
 
@@ -257,6 +253,7 @@ impl Parser {
         match lexer.lex() {
             Ok(tokens) => {
                 return Self {
+                    source: source.to_string(),
                     tokens,
                     pos: 0,
                     diagnostics: Vec::new(),
@@ -265,6 +262,7 @@ impl Parser {
             }
             Err(diagnostics) => {
                 return Self {
+                    source: source.to_string(),
                     tokens: Vec::new(),
                     pos: 0,
                     diagnostics,
@@ -279,7 +277,7 @@ impl Parser {
             return Err(std::mem::take(&mut self.diagnostics));
         }
 
-        let mut ast = ASTProgram::new();
+        let mut ast = ASTProgram::new(&self.filename, &self.source);
 
         while !self.end() {
             ast.nodes.push(self.parse_expr());
@@ -356,7 +354,7 @@ impl Parser {
             TokenKind::Integer => ASTExpression::int(
                 match self.next().text.parse::<i32>() {
                     Ok(int) => int,
-                    Err(err) => {
+                    Err(_) => {
                         self.diagnostics.push(Diagnostic::new(
                             format!("invalid integer literal"),
                             &self.filename,
@@ -373,7 +371,7 @@ impl Parser {
             TokenKind::Float => ASTExpression::float(
                 match self.next().text.parse::<f64>() {
                     Ok(float) => float,
-                    Err(err) => {
+                    Err(_) => {
                         self.diagnostics.push(Diagnostic::new(
                             format!("invalid float literal"),
                             &self.filename,
@@ -435,6 +433,7 @@ impl Parser {
         &self.tokens[self.pos]
     }
 
+    #[allow(dead_code)]
     fn peek_offset(&self, offset: usize) -> &Token {
         if self.pos + offset > self.tokens.len() - 1 {
             // return end of file
@@ -449,6 +448,7 @@ impl Parser {
         &self.tokens[self.pos - 1]
     }
 
+    #[allow(dead_code)]
     fn next_multiple(&mut self, offset: usize) -> () {
         self.pos += offset;
     }
