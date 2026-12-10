@@ -18,7 +18,7 @@ pub enum TokenKind {
     RightParenth,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Token {
     text: String,
     start: usize,
@@ -232,7 +232,6 @@ impl Lexer {
         cur
     }
 
-    #[allow(dead_code)]
     fn next_multiple(&mut self, offset: usize) -> () {
         self.pos += offset;
     }
@@ -337,7 +336,7 @@ impl Parser {
         {
             let start = self.peek().start;
             let op = self.next().kind;
-            let expr = self.parse_expr();
+            let expr = self.parse_unary();
             let end = expr.end;
 
             ASTExpression::unary(expr, op, start, end)
@@ -396,8 +395,8 @@ impl Parser {
                         let d = Diagnostic::new(
                             format!("expected ')', found {}", &token.repr()),
                             &self.filename,
-                            start,
-                            end,
+                            token.start,
+                            token.end,
                         );
                         self.diagnostics.push(d);
                     }
@@ -421,39 +420,37 @@ impl Parser {
     }
 
     fn end(&self) -> bool {
-        self.pos >= self.tokens.len() - 1 // exclude eof
+        self.peek().kind == TokenKind::EndOfFile
     }
 
-    fn peek(&self) -> &Token {
-        if self.pos > self.tokens.len() - 1 {
+    fn peek(&self) -> Token {
+        if self.pos >= self.tokens.len() - 1 {
             // return end of file
-            return &self.tokens[self.tokens.len() - 1];
+            return self.tokens[self.tokens.len() - 1].clone();
         }
 
-        &self.tokens[self.pos]
+        self.tokens[self.pos].clone()
     }
 
-    #[allow(dead_code)]
-    fn peek_offset(&self, offset: usize) -> &Token {
+    fn peek_offset(&self, offset: usize) -> Token {
         if self.pos + offset > self.tokens.len() - 1 {
             // return end of file
-            return &self.tokens[self.tokens.len() - 1];
+            return self.tokens[self.tokens.len() - 1].clone();
         }
 
-        &self.tokens[self.pos + offset]
+        self.tokens[self.pos + offset].clone()
     }
 
-    fn next(&mut self) -> &Token {
+    fn next(&mut self) -> Token {
         self.pos += 1;
-        &self.tokens[self.pos - 1]
+        self.tokens[self.pos - 1].clone()
     }
 
-    #[allow(dead_code)]
     fn next_multiple(&mut self, offset: usize) -> () {
         self.pos += offset;
     }
 
-    fn expect(&mut self, kind: TokenKind) -> Result<(), &Token> {
+    fn expect(&mut self, kind: TokenKind) -> Result<(), Token> {
         if self.peek().kind == kind {
             self.next();
             return Ok(());

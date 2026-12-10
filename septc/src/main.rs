@@ -1,11 +1,4 @@
-mod ast;
-mod diagnostic;
-mod interpreter;
-mod parse;
-
 use std::process::ExitCode;
-
-use crate::{diagnostic::report_compilation_error, interpreter::Value};
 
 fn repl() -> Result<(), ()> {
     println!("sept compiler interactive shell");
@@ -32,25 +25,19 @@ fn repl() -> Result<(), ()> {
                     break;
                 }
 
-                let mut parser = parse::Parser::new(&input, "$REPL");
-                let program = match parser.parse() {
-                    Ok(tokens) => tokens,
-                    Err(diagnostics) => {
-                        report_compilation_error(&diagnostics, &input.clone());
-                        continue;
-                    }
-                };
-
-                let mut interpreter = interpreter::Interpreter::new();
-                let last_value = match interpreter.run(&program) {
+                let value = match septc::evaluate(&input, "septcREPL", false) {
                     Ok(value) => value,
-                    Err(_) => {
+                    Err(septc::EvaluationError::CompilationError(diagnostics)) => {
+                        septc::diagnostic::report_compilation_error(&diagnostics, &input);
+                        continue;
+                    }
+                    Err(septc::EvaluationError::RuntimeError(_)) => {
                         continue;
                     }
                 };
 
-                if !matches!(last_value, Value::VoidType) {
-                    println!("{last_value}");
+                if !matches!(value, septc::interpreter::Value::VoidType) {
+                    println!("{value}");
                 }
             }
 

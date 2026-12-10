@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::{
     ast::{ASTExpression, ASTKind, ASTProgram},
     diagnostic,
@@ -8,6 +10,7 @@ pub enum RuntimeError {
     DivisionByZero,
 }
 
+#[derive(Debug, PartialEq)]
 pub enum Value {
     Integer(i32),
     Float(f64),
@@ -30,11 +33,13 @@ impl std::fmt::Display for Value {
     }
 }
 
-pub struct Interpreter {}
+pub struct Interpreter {
+    silence_errors: bool,
+}
 
 impl Interpreter {
-    pub fn new() -> Self {
-        Self {}
+    pub fn new(silence_errors: bool) -> Self {
+        Self { silence_errors }
     }
     pub fn run(&mut self, program: &ASTProgram) -> Result<Value, RuntimeError> {
         let mut last_value: Value = Value::VoidType;
@@ -101,13 +106,15 @@ impl Interpreter {
                 match Self::calculate_math_int(int_lhs, int_rhs, *op) {
                     Ok(res) => Ok(Value::Integer(res)),
                     Err(err) => {
-                        diagnostic::report_runtime_error(
-                            &err,
-                            node.start,
-                            node.end,
-                            &program.filename,
-                            &program.source,
-                        );
+                        if !self.silence_errors {
+                            diagnostic::report_runtime_error(
+                                &err,
+                                node.start,
+                                node.end,
+                                &program.filename,
+                                &program.source,
+                            );
+                        }
 
                         Err(err)
                     }
