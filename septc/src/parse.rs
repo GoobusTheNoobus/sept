@@ -3,6 +3,7 @@ use crate::{
     diagnostic::Diagnostic,
 };
 
+/// enum for what kind a token is parsed is
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum TokenKind {
     EndOfFile,
@@ -19,6 +20,7 @@ pub enum TokenKind {
     RightParenth,
 }
 
+/// represents one token, including its location
 #[derive(Debug, Clone)]
 pub struct Token {
     text: String,
@@ -38,6 +40,7 @@ impl Token {
         }
     }
 
+    /// gets the debugging representation for error reporting
     pub fn repr(&self) -> String {
         if self.kind == TokenKind::EndOfFile {
             "EOF".to_string()
@@ -47,6 +50,7 @@ impl Token {
     }
 }
 
+/// component for tokenizing raw source code
 pub struct Lexer {
     text: Vec<char>,
     pos: usize,
@@ -105,7 +109,8 @@ impl Lexer {
         Ok(std::mem::take(&mut self.tokens))
     }
 
-    // returns true if it successfully lexed a number
+    /// tries to lex a number literal - if it is a number, lex and return true, otherwise exit and
+    /// return false.
     fn try_lex_num(&mut self) -> bool {
         // isn't a number
         if !self.peek().is_numeric() {
@@ -150,6 +155,8 @@ impl Lexer {
         true
     }
 
+    /// tries to lex a symbol (operator and stuff), and if it is a symbol, lex and returns true, otherwise return
+    /// false
     fn try_lex_symbol(&mut self) -> bool {
         match self.peek() {
             '(' => {
@@ -212,6 +219,8 @@ impl Lexer {
         }
     }
 
+    /// tries to lex a word (identifier or keyword), lex the word and returns true if successful,
+    /// returns false if not.
     fn try_lex_word(&mut self) -> bool {
         // isn't a identifier
         // identifiers can start with a letter or underscore
@@ -234,24 +243,29 @@ impl Lexer {
         true
     }
 
+    /// skips a single line comment //
     fn skip_commment(&mut self) -> () {
         while !self.end() && self.peek() != '\n' {
             self.next();
         }
     }
 
+    /// detects if the cursor is at the end of the text stream
     fn end(&self) -> bool {
         self.pos >= self.text.len()
     }
 
+    /// gets the current character pointed to by the cursor
     fn peek(&self) -> char {
         self.text.get(self.pos).copied().unwrap_or('\0')
     }
 
+    /// gets the character pointed by the cursor moved forward by an offset
     fn peek_offset(&self, offset: usize) -> char {
         self.text.get(self.pos + offset).copied().unwrap_or('\0')
     }
 
+    /// advances and returns the character at the old position
     fn next(&mut self) -> char {
         let cur = self.peek();
         self.pos += 1;
@@ -259,11 +273,13 @@ impl Lexer {
         cur
     }
 
+    /// advances multiple spots
     fn next_multiple(&mut self, offset: usize) -> () {
         self.pos += offset;
     }
 }
 
+/// component that turns a token list into an abstract syntax tree
 pub struct Parser {
     source: String,
     tokens: Vec<Token>,
@@ -316,11 +332,14 @@ impl Parser {
         Ok(ast)
     }
 
+    /// parses an expression
     fn parse_expr(&mut self) -> ASTExpression {
         // wrapper around the lowest precedence available
+        // our parser uses the "recursive decent" approach
         self.parse_add()
     }
 
+    /// parses addition and subtraction
     fn parse_add(&mut self) -> ASTExpression {
         let mut lhs = self.parse_multi();
         let start = lhs.start;
@@ -339,6 +358,7 @@ impl Parser {
         lhs
     }
 
+    /// parses multiplication and division
     fn parse_multi(&mut self) -> ASTExpression {
         let mut lhs = self.parse_unary();
         let start = lhs.start;
@@ -357,6 +377,8 @@ impl Parser {
         lhs
     }
 
+    /// parses unary expressions like positive and negative
+    /// for example: -2 is UnaryExpression with - being the operator and 2 being the expression
     fn parse_unary(&mut self) -> ASTExpression {
         if !self.end()
             && (self.peek().kind == TokenKind::Plus || self.peek().kind == TokenKind::Minus)
@@ -372,6 +394,7 @@ impl Parser {
         }
     }
 
+    /// parses a literal value
     fn parse_primary(&mut self) -> ASTExpression {
         let start = self.peek().start;
         let end = self.peek().end;
@@ -448,10 +471,12 @@ impl Parser {
         }
     }
 
+    /// detects if the cursor is at the end of the list of tokens
     fn end(&self) -> bool {
         self.peek().kind == TokenKind::EndOfFile
     }
 
+    /// gets a copy of the current token
     fn peek(&self) -> Token {
         if self.pos >= self.tokens.len() - 1 {
             // return end of file
@@ -461,6 +486,7 @@ impl Parser {
         self.tokens[self.pos].clone()
     }
 
+    /// gets a copy of the token offset away from the current token
     fn peek_offset(&self, offset: usize) -> Token {
         if self.pos + offset > self.tokens.len() - 1 {
             // return end of file
@@ -470,15 +496,20 @@ impl Parser {
         self.tokens[self.pos + offset].clone()
     }
 
+    /// advances by 1 and gets the old token
     fn next(&mut self) -> Token {
         self.pos += 1;
         self.tokens[self.pos - 1].clone()
     }
 
+    /// advances by multiple slots
     fn next_multiple(&mut self, offset: usize) -> () {
         self.pos += offset;
     }
 
+    /// expects a token of a certain kind, and consumes it
+    /// returns Ok(()) if what we expect is true, otherwise returns Err(token) where token is
+    /// the token that wasn't expected
     fn expect(&mut self, kind: TokenKind) -> Result<(), Token> {
         if self.peek().kind == kind {
             self.next();

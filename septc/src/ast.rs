@@ -1,5 +1,6 @@
 use crate::parse::TokenKind;
 
+/// tagged enum containing the kind of an AST node and its data.
 #[derive(Debug)]
 pub enum ASTKind {
     Integer {
@@ -23,12 +24,15 @@ pub enum ASTKind {
     Error,
 }
 
+/// contains the tagged enum of ASTKind and location & shared info
 #[derive(Debug)]
 pub struct ASTExpression {
     pub kind: ASTKind,
     pub start: usize,
     pub end: usize,
 }
+
+// each constructor is meant for one ASTKind
 
 impl ASTExpression {
     pub fn int(value: i32, start: usize, end: usize) -> Self {

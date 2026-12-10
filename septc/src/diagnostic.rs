@@ -1,5 +1,6 @@
 use crate::interpreter::{RuntimeError, RuntimeErrorKind};
 
+/// represents an error/diagnostic
 pub struct Diagnostic {
     message: String,
 
@@ -20,6 +21,7 @@ impl Diagnostic {
     }
 }
 
+// reports errors that were found during compilation
 pub fn report_compilation_error(diagnostics: &[Diagnostic], source: &str) {
     diagnostics.iter().for_each(|d| {
         ariadne::Report::build(
@@ -37,6 +39,7 @@ pub fn report_compilation_error(diagnostics: &[Diagnostic], source: &str) {
     });
 }
 
+// reports an error found at runtime
 pub fn report_runtime_error(err: &RuntimeError, source: &str, filename: &str) {
     let message: String;
     match &err.kind {

@@ -2,21 +2,25 @@ use std::collections::HashMap;
 
 use crate::{
     ast::{ASTExpression, ASTKind, ASTProgram},
-    diagnostic,
     parse::TokenKind,
 };
 
+// this module will be deprecated soon, due to this being a compiled language and not an interpreted one
+
+/// represents a runtime error enum, containing specific information
 pub enum RuntimeErrorKind {
     DivisionByZero,
     UnknownName { name: String },
 }
 
+/// contains the tagged enum alongside general info
 pub struct RuntimeError {
     pub kind: RuntimeErrorKind,
     pub start: usize,
     pub end: usize,
 }
 
+/// a runtime value
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     Integer(i32),
@@ -40,11 +44,13 @@ impl std::fmt::Display for Value {
     }
 }
 
+/// represents a variable or function or any value attatched to an identifier name
 pub struct Symbol {
     name: String,
     value: Value,
 }
 
+/// represents one "block" of variables.
 pub struct Scope {
     map: HashMap<String, Symbol>,
 }
@@ -56,6 +62,7 @@ impl Scope {
         }
     }
 
+    /// lookups a variable/symbol
     pub fn lookup(&self, name: &str) -> Option<&Symbol> {
         if let Some(symbol) = self.map.get(name) {
             Some(symbol)
@@ -64,6 +71,7 @@ impl Scope {
         }
     }
 
+    /// defines a variable/symbol
     pub fn define(&mut self, name: &str, value: &Value) {
         self.map.entry(name.to_string()).or_insert(Symbol {
             name: name.to_string(),
@@ -72,7 +80,9 @@ impl Scope {
     }
 }
 
+/// represents the stack of the runtime, of all the variables defined
 pub struct ScopeStack {
+    // bottom Scope is the global scope. must contain at least 1 value.
     stack: Vec<Scope>,
 }
 
@@ -84,22 +94,28 @@ impl ScopeStack {
         Self { stack }
     }
 
+    /// create a new scope when entering a new block
     pub fn push(&mut self) {
         self.stack.push(Scope::new());
     }
 
+    /// deletes the top-most scope when exiting a block
     pub fn pop(&mut self) {
         self.stack.pop();
     }
 
+    /// defines a symbol in the current (top-most) scope.
     pub fn define(&mut self, name: &str, value: &Value) {
         self.stack.last_mut().unwrap().define(name, value);
     }
 
+    /// looks up a variable in the top-most (current) scope
     pub fn lookup_top_scope(&mut self, name: &str) -> Option<&Symbol> {
         self.stack.last().unwrap().lookup(name)
     }
 
+    /// looks up a variable in the entire scope stack, starting from the current to the outer-most,
+    /// since local variables shadow more global ones
     pub fn lookup_all_scopes(&mut self, name: &str) -> Option<&Symbol> {
         for scope in self.stack.iter().rev() {
             match scope.lookup(&name) {
@@ -116,6 +132,7 @@ impl ScopeStack {
     }
 }
 
+/// runtime
 pub struct Interpreter {
     symbols: ScopeStack,
 }
@@ -126,9 +143,12 @@ impl Interpreter {
             symbols: ScopeStack::new(),
         }
     }
+
+    /// execute one ASTProgram
     pub fn run(&mut self, program: &ASTProgram) -> Result<Value, RuntimeError> {
         self.symbols.define("__COOL_NUMBER", &Value::Integer(67));
 
+        // stores the last value just in case the caller needs it, like repl
         let mut last_value: Value = Value::VoidType;
 
         for node in program.nodes.iter() {
@@ -143,12 +163,14 @@ impl Interpreter {
         Ok(last_value)
     }
 
+    /// executes a particular node of the AST
     fn run_node(
         &mut self,
         node: &ASTExpression,
         program: &ASTProgram,
     ) -> Result<Value, RuntimeError> {
         match &node.kind {
+            // literal values
             ASTKind::Integer { value } => Ok(Value::Integer(*value)),
             ASTKind::Float { value } => Ok(Value::Float(*value)),
             ASTKind::BinaryExpression { lhs, rhs, op } => {
