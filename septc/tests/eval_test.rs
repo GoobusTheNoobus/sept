@@ -40,26 +40,37 @@ fn test() {
     let mut current = 1;
 
     for test in tests.iter() {
-        print!("[{}] test #{} -", test.0, current);
         current += 1;
 
-        let value = evaluate(test.1, "", true);
+        let value = evaluate(test.1, "");
         match &test.2 {
             Ok(expected) => match value {
                 Ok(value) => {
                     if value == *expected {
                         passed += 1;
-                        println!("{:<25}", "passed");
+                        println!(
+                            "{:<30} {}",
+                            format!("[{}] test #{} -", test.0, current),
+                            "\x1b[32mpassed\x1b[0m"
+                        );
                     } else {
                         failed += 1;
-                        println!("{:<25}", "failed");
+                        println!(
+                            "{:<30} {}",
+                            format!("[{}] test #{} -", test.0, current),
+                            "\x1b[31mfailed\x1b[0m"
+                        );
                         println!("    expected {:#}", expected);
                         println!("    got {:#}", value);
                     }
                 }
                 Err(_) => {
                     failed += 1;
-                    println!("{:<25}", "failed");
+                    println!(
+                        "{:<30} {}",
+                        format!("[{}] test #{} -", test.0, current),
+                        "\x1b[31mfailed\x1b[0m"
+                    );
                     println!("    expected {:#}", expected);
                     println!("    got error");
                 }
@@ -67,13 +78,21 @@ fn test() {
             Err(_) => match value {
                 Ok(value) => {
                     failed += 1;
-                    println!("{:<25}", "failed");
+                    println!(
+                        "{:<30} {}",
+                        format!("[{}] test #{} -", test.0, current),
+                        "\x1b[31mfailed\x1b[0m"
+                    );
                     println!("    expected error");
                     println!("    got {:#}", value);
                 }
                 Err(_) => {
                     passed += 1;
-                    println!("{:<25}", "passed");
+                    println!(
+                        "{:<30} {}",
+                        format!("[{}] test #{} -", test.0, current),
+                        "\x1b[32mpassed\x1b[0m"
+                    );
                 }
             },
         }

@@ -25,13 +25,14 @@ fn repl() -> Result<(), ()> {
                     break;
                 }
 
-                let value = match septc::evaluate(&input, "septcREPL", false) {
+                let value = match septc::evaluate(&input, "septcREPL") {
                     Ok(value) => value,
                     Err(septc::EvaluationError::CompilationError(diagnostics)) => {
                         septc::diagnostic::report_compilation_error(&diagnostics, &input);
                         continue;
                     }
-                    Err(septc::EvaluationError::RuntimeError(_)) => {
+                    Err(septc::EvaluationError::RuntimeError(err)) => {
+                        septc::diagnostic::report_runtime_error(&err, &input, "septcREPL");
                         continue;
                     }
                 };

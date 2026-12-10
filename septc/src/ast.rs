@@ -8,6 +8,9 @@ pub enum ASTKind {
     Float {
         value: f64,
     },
+    Identifier {
+        name: String,
+    },
     BinaryExpression {
         lhs: Box<ASTExpression>,
         rhs: Box<ASTExpression>,
@@ -76,6 +79,16 @@ impl ASTExpression {
     pub fn error(start: usize, end: usize) -> Self {
         Self {
             kind: ASTKind::Error,
+            start,
+            end,
+        }
+    }
+
+    pub fn identifier(name: &str, start: usize, end: usize) -> Self {
+        Self {
+            kind: ASTKind::Identifier {
+                name: name.to_string(),
+            },
             start,
             end,
         }

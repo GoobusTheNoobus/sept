@@ -8,6 +8,7 @@ pub enum TokenKind {
     EndOfFile,
     Integer,
     Float,
+    Identifier,
 
     Plus,
     Minus,
@@ -74,6 +75,10 @@ impl Lexer {
             }
 
             if self.try_lex_num() {
+                continue;
+            }
+
+            if self.try_lex_word() {
                 continue;
             }
 
@@ -205,6 +210,28 @@ impl Lexer {
 
             _ => false,
         }
+    }
+
+    fn try_lex_word(&mut self) -> bool {
+        // isn't a identifier
+        // identifiers can start with a letter or underscore
+        if self.peek() != '_' && !self.peek().is_alphabetic() {
+            return false;
+        }
+
+        let mut text = String::new();
+        let start = self.pos;
+
+        // identifier bodies can have a letter, underscore, or a number
+        while !self.end() && (self.peek().is_alphanumeric() || self.peek() == '_') {
+            text.push(self.next());
+        }
+
+        let end = self.pos;
+        self.tokens
+            .push(Token::new(&text, start, end, TokenKind::Identifier));
+
+        true
     }
 
     fn skip_commment(&mut self) -> () {
@@ -383,6 +410,8 @@ impl Parser {
                 start,
                 end,
             ),
+
+            TokenKind::Identifier => ASTExpression::identifier(&self.next().text, start, end),
 
             TokenKind::LeftParenth => {
                 self.next();

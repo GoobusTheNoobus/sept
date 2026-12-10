@@ -16,18 +16,14 @@ pub enum EvaluationError {
     RuntimeError(RuntimeError),
 }
 
-pub fn evaluate(
-    source: &str,
-    filename: &str,
-    silence_errors: bool,
-) -> Result<Value, EvaluationError> {
+pub fn evaluate(source: &str, filename: &str) -> Result<Value, EvaluationError> {
     let mut parser = Parser::new(&source, &filename);
     let ast = match parser.parse() {
         Ok(ast) => ast,
         Err(diagnostics) => return Err(EvaluationError::CompilationError(diagnostics)),
     };
 
-    let mut interpreter = Interpreter::new(silence_errors);
+    let mut interpreter = Interpreter::new();
     let value = match interpreter.run(&ast) {
         Ok(value) => value,
         Err(err) => return Err(EvaluationError::RuntimeError(err)),

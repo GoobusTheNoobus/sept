@@ -1,4 +1,4 @@
-use crate::interpreter::RuntimeError;
+use crate::interpreter::{RuntimeError, RuntimeErrorKind};
 
 pub struct Diagnostic {
     message: String,
@@ -37,29 +37,27 @@ pub fn report_compilation_error(diagnostics: &[Diagnostic], source: &str) {
     });
 }
 
-pub fn report_runtime_error(
-    err: &RuntimeError,
-    start: usize,
-    end: usize,
-    filename: &str,
-    source: &str,
-) {
-    match err {
-        RuntimeError::DivisionByZero => {
-            let message = "cannot divide by 0";
-
-            ariadne::Report::build(
-                ariadne::ReportKind::Error,
-                (filename.to_string(), start..end),
-            )
-            .with_config(ariadne::Config::default().with_color(true))
-            .with_message(&message)
-            .with_label(
-                ariadne::Label::new((filename.to_string(), start..end)).with_message(&message),
-            )
-            .finish()
-            .eprint((filename.to_string(), ariadne::Source::from(source)))
-            .unwrap();
+pub fn report_runtime_error(err: &RuntimeError, source: &str, filename: &str) {
+    let message: String;
+    match &err.kind {
+        RuntimeErrorKind::DivisionByZero => {
+            message = "cannot divide by 0".to_string();
+        }
+        RuntimeErrorKind::UnknownName { name } => {
+            message = format!("unknown name '{}'", name);
         }
     }
+
+    ariadne::Report::build(
+        ariadne::ReportKind::Error,
+        (filename.to_string(), err.start..err.end),
+    )
+    .with_config(ariadne::Config::default().with_color(true))
+    .with_message(&message)
+    .with_label(
+        ariadne::Label::new((filename.to_string(), err.start..err.end)).with_message(&message),
+    )
+    .finish()
+    .eprint((filename.to_string(), ariadne::Source::from(source)))
+    .unwrap();
 }
