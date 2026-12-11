@@ -275,6 +275,21 @@ impl Interpreter {
                 }
             }
 
+            ASTKind::Block { nodes } => {
+                self.symbols.push();
+
+                for node in nodes.iter() {
+                    match self.run_node(node, program) {
+                        Ok(_) => {}
+                        Err(err) => return Err(err),
+                    };
+                }
+
+                self.symbols.pop();
+
+                Ok(Value::VoidType)
+            }
+
             _ => {
                 unreachable!()
             }

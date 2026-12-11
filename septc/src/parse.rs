@@ -21,6 +21,8 @@ pub enum TokenKind {
 
     LeftParenth,
     RightParenth,
+    LeftBrace,
+    RightBrace,
     Semicolon,
 }
 
@@ -180,6 +182,28 @@ impl Lexer {
                     self.pos,
                     self.pos + 1,
                     TokenKind::RightParenth,
+                ));
+                self.next();
+                true
+            }
+
+            '{' => {
+                self.tokens.push(Token::new(
+                    "{",
+                    self.pos,
+                    self.pos + 1,
+                    TokenKind::LeftBrace,
+                ));
+                self.next();
+                true
+            }
+
+            '}' => {
+                self.tokens.push(Token::new(
+                    "}",
+                    self.pos,
+                    self.pos + 1,
+                    TokenKind::RightBrace,
                 ));
                 self.next();
                 true
@@ -351,9 +375,12 @@ impl Parser {
         let mut ast = ASTProgram::new(&self.filename, &self.source);
 
         while !self.end() {
-            ast.nodes.push(self.parse_statement());
+            let stm = self.parse_statement();
 
-            if self.expect(TokenKind::Semicolon).is_err() {
+            // we don't require semicolons at the end of a block
+            if !matches!(stm.kind, ASTKind::Block { nodes: _ })
+                && self.expect(TokenKind::Semicolon).is_err()
+            {
                 self.diagnostics.push(Diagnostic::new(
                     format!("expected ';', found {}", self.peek().repr()),
                     &self.filename,
@@ -361,6 +388,8 @@ impl Parser {
                     self.peek().end,
                 ));
             }
+
+            ast.nodes.push(stm);
         }
 
         if !self.diagnostics.is_empty() {
@@ -409,6 +438,48 @@ impl Parser {
                 let end = self.pos;
 
                 ASTNode::var_declaration(left, right, start, end)
+            }
+
+            TokenKind::LeftBrace => {
+                // we don't know the end yet
+                let mut block = ASTNode::block(self.pos, 0);
+
+                self.next();
+
+                while !self.end() && self.peek().kind != TokenKind::RightBrace {
+                    let stm = self.parse_statement();
+
+                    // we don't require semicolons at the end of a block
+                    if !matches!(stm.kind, ASTKind::Block { nodes: _ })
+                        && self.expect(TokenKind::Semicolon).is_err()
+                    {
+                        self.diagnostics.push(Diagnostic::new(
+                            format!("expected ';', found {}", self.peek().repr()),
+                            &self.filename,
+                            self.peek().start,
+                            self.peek().end,
+                        ));
+                    }
+
+                    match &mut block.kind {
+                        ASTKind::Block { nodes } => {
+                            nodes.push(stm);
+                        }
+                        _ => unreachable!(),
+                    }
+                }
+
+                if let Err(token) = self.expect(TokenKind::RightBrace) {
+                    self.diagnostics.push(Diagnostic::new(
+                        format!("expected '}}', found {}", token.repr()),
+                        &self.filename,
+                        self.peek().start,
+                        self.peek().end,
+                    ));
+                }
+
+                block.end = self.pos;
+                block
             }
 
             _ => self.parse_expr(),

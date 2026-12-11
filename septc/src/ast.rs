@@ -25,6 +25,9 @@ pub enum ASTKind {
         var: Box<ASTNode>,
         expr: Box<ASTNode>,
     },
+    Block {
+        nodes: Vec<ASTNode>,
+    },
     Error,
 }
 
@@ -83,6 +86,14 @@ impl ASTNode {
             kind: ASTKind::Identifier {
                 name: name.to_string(),
             },
+            start,
+            end,
+        }
+    }
+
+    pub fn block(start: usize, end: usize) -> Self {
+        Self {
+            kind: ASTKind::Block { nodes: Vec::new() },
             start,
             end,
         }
