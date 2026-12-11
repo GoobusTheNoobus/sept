@@ -1,5 +1,3 @@
-use core::error;
-
 use crate::{
     diagnostic::Diagnostic,
     interpreter::{Interpreter, RuntimeError, Value},

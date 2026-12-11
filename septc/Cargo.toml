@@ -4,6 +4,5 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-ariadne = "0.6.0"
 rand = "0.10.5"
 rustyline = "19.0.0"

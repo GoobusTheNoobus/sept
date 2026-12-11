@@ -47,6 +47,7 @@ impl std::fmt::Display for Value {
 
 /// represents a variable or function or any value attatched to an identifier name
 pub struct Symbol {
+    #[allow(dead_code)]
     name: String,
     value: Value,
 }

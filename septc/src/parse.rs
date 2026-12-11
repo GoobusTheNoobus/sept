@@ -1,5 +1,3 @@
-use std::fmt::format;
-
 use crate::{
     ast::{ASTKind, ASTNode, ASTProgram},
     diagnostic::Diagnostic,
@@ -304,6 +302,7 @@ impl Lexer {
     }
 
     /// advances multiple spots
+    #[allow(dead_code)]
     fn next_multiple(&mut self, offset: usize) -> () {
         self.pos += offset;
     }
@@ -356,7 +355,7 @@ impl Parser {
 
             if self.expect(TokenKind::Semicolon).is_err() {
                 self.diagnostics.push(Diagnostic::new(
-                    format!("expected ';', found '{}'", self.peek().repr()),
+                    format!("expected ';', found {}", self.peek().repr()),
                     &self.filename,
                     self.peek().start,
                     self.peek().end,
@@ -397,7 +396,7 @@ impl Parser {
                 match self.expect(TokenKind::Equal) {
                     Err(token) => {
                         self.diagnostics.push(Diagnostic::new(
-                            format!("expected '=', found '{}'", token.repr()),
+                            format!("expected '=', found {}", token.repr()),
                             &self.filename,
                             self.pos,
                             self.pos + 1,
@@ -571,6 +570,7 @@ impl Parser {
     }
 
     /// gets a copy of the token offset away from the current token
+    #[allow(dead_code)]
     fn peek_offset(&self, offset: usize) -> Token {
         if self.pos + offset > self.tokens.len() - 1 {
             // return end of file
@@ -587,6 +587,7 @@ impl Parser {
     }
 
     /// advances by multiple slots
+    #[allow(dead_code)]
     fn next_multiple(&mut self, offset: usize) -> () {
         self.pos += offset;
     }

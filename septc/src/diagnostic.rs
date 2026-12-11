@@ -1,10 +1,15 @@
+use std::cmp::{max, min};
+
 use crate::interpreter::{RuntimeError, RuntimeErrorKind};
 
-/// represents an error/diagnostic
+pub const RED: &str = "\x1b[31m";
+pub const BLUE: &str = "\x1b[34m";
+pub const GRAY: &str = "\x1b[90m";
+pub const RESET: &str = "\x1b[0m";
+pub const BOLD: &str = "\x1b[1m";
+
 pub struct Diagnostic {
     message: String,
-
-    // location indicator
     filename: String,
     start: usize,
     end: usize,
@@ -13,7 +18,7 @@ pub struct Diagnostic {
 impl Diagnostic {
     pub fn new(message: String, filename: &str, start: usize, end: usize) -> Self {
         Self {
-            message: message,
+            message,
             filename: String::from(filename),
             start,
             end,
@@ -21,54 +26,84 @@ impl Diagnostic {
     }
 }
 
-// reports errors that were found during compilation
 pub fn report_compilation_error(diagnostics: &[Diagnostic], source: &str) {
-    diagnostics.iter().for_each(|d| {
-        ariadne::Report::build(
-            ariadne::ReportKind::Error,
-            (d.filename.as_str(), d.start..d.end),
-        )
-        .with_config(ariadne::Config::default().with_color(true))
-        .with_message(&d.message)
-        .with_label(
-            ariadne::Label::new((d.filename.as_str(), d.start..d.end)).with_message(&d.message),
-        )
-        .finish()
-        .eprint((d.filename.as_str(), ariadne::Source::from(source)))
-        .unwrap();
-    });
+    for d in diagnostics {
+        emit_diagnostic(&d.message, &d.filename, d.start, d.end, source);
+    }
 }
 
-// reports an error found at runtime
 pub fn report_runtime_error(err: &RuntimeError, source: &str, filename: &str) {
-    let message: String;
-    match &err.kind {
-        RuntimeErrorKind::DivisionByZero => {
-            message = "cannot divide by 0".to_string();
-        }
-        RuntimeErrorKind::UnknownName { name } => {
-            message = format!("unknown name '{}'", name);
-        }
+    let message = match &err.kind {
+        RuntimeErrorKind::DivisionByZero => "cannot divide by 0".to_string(),
+        RuntimeErrorKind::UnknownName { name } => format!("unknown name '{}'", name),
         RuntimeErrorKind::AlreadyDefinedName { name } => {
-            message = format!(
+            format!(
                 "name '{}' has already been defined in the current scope",
                 name
+            )
+        }
+    };
+
+    emit_diagnostic(&message, filename, err.start, err.end, source);
+}
+
+fn emit_diagnostic(message: &str, filename: &str, start: usize, end: usize, source: &str) {
+    let (start_row, start_col) = get_location(source, start);
+    let clamped_end = max(
+        end.min(source.len()),
+        min(start.saturating_add(1), source.len()),
+    );
+    let (end_row, _) = get_location(source, clamped_end.saturating_sub(1));
+
+    println!("{BOLD}{RED}error{RESET}: {BLUE}{message}{RESET}");
+    println!("... at [ {BOLD}{filename}:{start_row}:{start_col}{RESET} ]\n");
+
+    let total_lines = source.split('\n').count();
+    print_error_site(source, start_row, end_row, total_lines);
+    println!();
+}
+
+fn print_error_site(source: &str, start_row: usize, end_row: usize, total_lines: usize) {
+    if source.is_empty() {
+        return;
+    }
+
+    let gutter_width = max(end_row.min(total_lines).to_string().len(), 3);
+
+    for (idx, line_text) in source.split('\n').enumerate() {
+        let line_num = idx + 1;
+
+        if line_num >= start_row && line_num <= end_row {
+            println!(
+                "{GRAY}{line_num:>width$} | {RESET}{line_text}",
+                width = gutter_width
             );
+        }
+
+        if line_num > end_row {
+            break;
+        }
+    }
+}
+
+fn get_location(source: &str, location: usize) -> (usize, usize) {
+    let clamped = min(location, source.len());
+    let mut row = 1;
+    let mut col = 1;
+
+    for (idx, ch) in source.char_indices() {
+        if idx >= clamped {
+            break;
+        }
+        if ch == '\n' {
+            row += 1;
+            col = 1;
+        } else {
+            col += 1;
         }
     }
 
-    ariadne::Report::build(
-        ariadne::ReportKind::Error,
-        (filename.to_string(), err.start..err.end),
-    )
-    .with_config(ariadne::Config::default().with_color(true))
-    .with_message(&message)
-    .with_label(
-        ariadne::Label::new((filename.to_string(), err.start..err.end)).with_message(&message),
-    )
-    .finish()
-    .eprint((filename.to_string(), ariadne::Source::from(source)))
-    .unwrap();
+    (row, col)
 }
 
 pub fn pick_random_ragebait_message() -> &'static str {
