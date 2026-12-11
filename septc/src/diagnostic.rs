@@ -1,4 +1,7 @@
-use std::cmp::{max, min};
+use std::{
+    cmp::{max, min},
+    fmt::format,
+};
 
 use crate::interpreter::{RuntimeError, RuntimeErrorKind};
 
@@ -41,6 +44,9 @@ pub fn report_runtime_error(err: &RuntimeError, source: &str, filename: &str) {
                 "name '{}' has already been defined in the current scope",
                 name
             )
+        }
+        RuntimeErrorKind::MutatingConstant { name } => {
+            format!("cannot change immutable '{}'", name)
         }
     };
 

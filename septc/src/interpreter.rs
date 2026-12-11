@@ -12,6 +12,7 @@ pub enum RuntimeErrorKind {
     DivisionByZero,
     UnknownName { name: String },
     AlreadyDefinedName { name: String },
+    MutatingConstant { name: String },
 }
 
 /// contains the tagged enum alongside general info
@@ -50,6 +51,7 @@ pub struct Symbol {
     #[allow(dead_code)]
     name: String,
     value: Value,
+    constant: bool,
 }
 
 /// represents one "block" of variables.
@@ -69,11 +71,26 @@ impl Scope {
         self.map.get(name)
     }
 
+    /// lookups but mutable
+    pub fn lookup_mut(&mut self, name: &str) -> Option<&mut Symbol> {
+        self.map.get_mut(name)
+    }
+
     /// defines a variable/symbol
     pub fn define(&mut self, name: &str, value: &Value) {
         self.map.entry(name.to_string()).or_insert(Symbol {
             name: name.to_string(),
             value: value.clone(),
+            constant: false,
+        });
+    }
+
+    /// defines a constant
+    pub fn define_constant(&mut self, name: &str, value: &Value) {
+        self.map.entry(name.to_string()).or_insert(Symbol {
+            name: name.to_string(),
+            value: value.clone(),
+            constant: true,
         });
     }
 }
@@ -107,6 +124,11 @@ impl ScopeStack {
         self.stack.last_mut().unwrap().define(name, value);
     }
 
+    /// defines a symbol in the current (top-most) scope that is immutable
+    pub fn define_constant(&mut self, name: &str, value: &Value) {
+        self.stack.last_mut().unwrap().define_constant(name, value);
+    }
+
     /// looks up a variable in the top-most (current) scope
     pub fn lookup_top_scope(&self, name: &str) -> Option<&Symbol> {
         self.stack.last().unwrap().lookup(name)
@@ -117,6 +139,22 @@ impl ScopeStack {
     pub fn lookup_all_scopes(&self, name: &str) -> Option<&Symbol> {
         for scope in self.stack.iter().rev() {
             match scope.lookup(&name) {
+                Some(s) => {
+                    return Some(s);
+                }
+                None => {
+                    continue;
+                }
+            }
+        }
+
+        None
+    }
+
+    // same as the last function except returns a mutable reference
+    pub fn lookup_all_scopes_mut(&mut self, name: &str) -> Option<&mut Symbol> {
+        for scope in self.stack.iter_mut().rev() {
+            match scope.lookup_mut(&name) {
                 Some(s) => {
                     return Some(s);
                 }
@@ -144,7 +182,8 @@ impl Interpreter {
 
     /// execute one ASTProgram
     pub fn run(&mut self, program: &ASTProgram) -> Result<Value, RuntimeError> {
-        self.symbols.define("__COOL_NUMBER", &Value::Integer(67));
+        self.symbols
+            .define_constant("__COOL_NUMBER", &Value::Integer(67));
 
         // stores the last value just in case the caller needs it, like repl
         let mut last_value: Value = Value::VoidType;
@@ -272,6 +311,41 @@ impl Interpreter {
                     };
                     self.symbols.define(name, &value);
                     Ok(Value::VoidType)
+                }
+            }
+
+            ASTKind::VarAssignmentExpression { var, expr } => {
+                let name = match &var.kind {
+                    ASTKind::Identifier { name } => name,
+                    _ => unreachable!(),
+                };
+
+                let rhs = match self.run_node(expr, &program) {
+                    Ok(rhs) => rhs,
+                    Err(err) => return Err(err),
+                };
+
+                if let Some(symbol) = self.symbols.lookup_all_scopes_mut(&name) {
+                    if symbol.constant {
+                        return Err(RuntimeError {
+                            kind: RuntimeErrorKind::MutatingConstant {
+                                name: name.to_string(),
+                            },
+                            start: node.start,
+                            end: node.end,
+                        });
+                    }
+
+                    symbol.value = rhs.clone();
+                    Ok(rhs)
+                } else {
+                    Err(RuntimeError {
+                        kind: RuntimeErrorKind::UnknownName {
+                            name: name.to_string(),
+                        },
+                        start: node.start,
+                        end: node.end,
+                    })
                 }
             }
 

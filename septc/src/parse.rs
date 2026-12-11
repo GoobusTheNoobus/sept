@@ -408,7 +408,7 @@ impl Parser {
                 // consume 'var'
                 self.next();
 
-                let left = self.parse_expr();
+                let left = self.parse_expr_no_assignment();
 
                 match &left.kind {
                     ASTKind::Identifier { name: _ } => {}
@@ -490,7 +490,41 @@ impl Parser {
     fn parse_expr(&mut self) -> ASTNode {
         // wrapper around the lowest precedence available
         // our parser uses the "recursive decent" approach
+        self.parse_assignment()
+    }
+
+    // parses an expression but skips parse_assignment
+    fn parse_expr_no_assignment(&mut self) -> ASTNode {
         self.parse_add()
+    }
+
+    /// parses an assignment (like `x = 5`) which btw is an expression
+    fn parse_assignment(&mut self) -> ASTNode {
+        let mut lhs = self.parse_add();
+
+        if !self.end() && self.peek().kind == TokenKind::Equal {
+            self.next();
+
+            match lhs.kind {
+                ASTKind::Identifier { name: _ } => {}
+                _ => {
+                    self.diagnostics.push(Diagnostic::new(
+                        format!("invalid left-hand-side of assignment"),
+                        &self.filename,
+                        lhs.start,
+                        lhs.end,
+                    ));
+                }
+            }
+
+            let rhs = self.parse_assignment();
+            let start = lhs.start;
+            let end = rhs.end;
+
+            return ASTNode::var_assignment(lhs, rhs, start, end);
+        } else {
+            lhs
+        }
     }
 
     /// parses addition and subtraction
