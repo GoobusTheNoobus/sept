@@ -1,5 +1,11 @@
 use std::process::ExitCode;
 
+use septc::{
+    diagnostic::report_compilation_error,
+    interpreter::Interpreter,
+    parse::{Lexer, Parser},
+};
+
 fn repl() -> Result<(), ()> {
     println!("sept compiler interactive shell");
     println!("type :quit to exit this shell");
@@ -13,6 +19,7 @@ fn repl() -> Result<(), ()> {
     };
 
     let mut last_prompt_is_interrupt = false;
+    let mut interpreter = Interpreter::new();
 
     loop {
         let input = rl.readline(">>> ");
@@ -25,7 +32,7 @@ fn repl() -> Result<(), ()> {
                     break;
                 }
 
-                let value = match septc::evaluate(&input, "septcREPL") {
+                let value = match septc::evaluate(&input, "septcREPL", &mut interpreter) {
                     Ok(value) => value,
                     Err(septc::EvaluationError::CompilationError(diagnostics)) => {
                         septc::diagnostic::report_compilation_error(&diagnostics, &input);

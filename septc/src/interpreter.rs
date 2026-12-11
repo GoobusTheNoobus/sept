@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::{
-    ast::{ASTExpression, ASTKind, ASTProgram},
+    ast::{ASTKind, ASTNode, ASTProgram},
     parse::TokenKind,
 };
 
@@ -11,6 +11,7 @@ use crate::{
 pub enum RuntimeErrorKind {
     DivisionByZero,
     UnknownName { name: String },
+    AlreadyDefinedName { name: String },
 }
 
 /// contains the tagged enum alongside general info
@@ -64,11 +65,7 @@ impl Scope {
 
     /// lookups a variable/symbol
     pub fn lookup(&self, name: &str) -> Option<&Symbol> {
-        if let Some(symbol) = self.map.get(name) {
-            Some(symbol)
-        } else {
-            None
-        }
+        self.map.get(name)
     }
 
     /// defines a variable/symbol
@@ -110,13 +107,13 @@ impl ScopeStack {
     }
 
     /// looks up a variable in the top-most (current) scope
-    pub fn lookup_top_scope(&mut self, name: &str) -> Option<&Symbol> {
+    pub fn lookup_top_scope(&self, name: &str) -> Option<&Symbol> {
         self.stack.last().unwrap().lookup(name)
     }
 
     /// looks up a variable in the entire scope stack, starting from the current to the outer-most,
     /// since local variables shadow more global ones
-    pub fn lookup_all_scopes(&mut self, name: &str) -> Option<&Symbol> {
+    pub fn lookup_all_scopes(&self, name: &str) -> Option<&Symbol> {
         for scope in self.stack.iter().rev() {
             match scope.lookup(&name) {
                 Some(s) => {
@@ -164,11 +161,7 @@ impl Interpreter {
     }
 
     /// executes a particular node of the AST
-    fn run_node(
-        &mut self,
-        node: &ASTExpression,
-        program: &ASTProgram,
-    ) -> Result<Value, RuntimeError> {
+    fn run_node(&mut self, node: &ASTNode, program: &ASTProgram) -> Result<Value, RuntimeError> {
         match &node.kind {
             // literal values
             ASTKind::Integer { value } => Ok(Value::Integer(*value)),
@@ -256,6 +249,31 @@ impl Interpreter {
                     })
                 }
             }
+
+            ASTKind::VarDeclarationStatement { var, expr } => {
+                let name = match &var.kind {
+                    ASTKind::Identifier { name } => name,
+                    _ => unreachable!(),
+                };
+
+                if let Some(_) = self.symbols.lookup_top_scope(name) {
+                    Err(RuntimeError {
+                        kind: RuntimeErrorKind::AlreadyDefinedName {
+                            name: name.to_string(),
+                        },
+                        start: var.start,
+                        end: var.end,
+                    })
+                } else {
+                    let value = match self.run_node(&expr, &program) {
+                        Ok(value) => value,
+                        Err(err) => return Err(err),
+                    };
+                    self.symbols.define(name, &value);
+                    Ok(Value::VoidType)
+                }
+            }
+
             _ => {
                 unreachable!()
             }

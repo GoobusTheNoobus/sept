@@ -13,20 +13,24 @@ pub enum ASTKind {
         name: String,
     },
     BinaryExpression {
-        lhs: Box<ASTExpression>,
-        rhs: Box<ASTExpression>,
+        lhs: Box<ASTNode>,
+        rhs: Box<ASTNode>,
         op: TokenKind,
     },
     UnaryExpression {
-        expr: Box<ASTExpression>,
+        expr: Box<ASTNode>,
         op: TokenKind,
+    },
+    VarDeclarationStatement {
+        var: Box<ASTNode>,
+        expr: Box<ASTNode>,
     },
     Error,
 }
 
 /// contains the tagged enum of ASTKind and location & shared info
 #[derive(Debug)]
-pub struct ASTExpression {
+pub struct ASTNode {
     pub kind: ASTKind,
     pub start: usize,
     pub end: usize,
@@ -34,7 +38,7 @@ pub struct ASTExpression {
 
 // each constructor is meant for one ASTKind
 
-impl ASTExpression {
+impl ASTNode {
     pub fn int(value: i32, start: usize, end: usize) -> Self {
         Self {
             kind: ASTKind::Integer { value },
@@ -51,13 +55,7 @@ impl ASTExpression {
         }
     }
 
-    pub fn binary(
-        lhs: ASTExpression,
-        rhs: ASTExpression,
-        op: TokenKind,
-        start: usize,
-        end: usize,
-    ) -> Self {
+    pub fn binary(lhs: ASTNode, rhs: ASTNode, op: TokenKind, start: usize, end: usize) -> Self {
         Self {
             kind: ASTKind::BinaryExpression {
                 lhs: Box::new(lhs),
@@ -69,20 +67,12 @@ impl ASTExpression {
         }
     }
 
-    pub fn unary(expr: ASTExpression, op: TokenKind, start: usize, end: usize) -> Self {
+    pub fn unary(expr: ASTNode, op: TokenKind, start: usize, end: usize) -> Self {
         Self {
             kind: ASTKind::UnaryExpression {
                 expr: Box::new(expr),
                 op,
             },
-            start,
-            end,
-        }
-    }
-
-    pub fn error(start: usize, end: usize) -> Self {
-        Self {
-            kind: ASTKind::Error,
             start,
             end,
         }
@@ -97,11 +87,30 @@ impl ASTExpression {
             end,
         }
     }
+
+    pub fn var_declaration(var: ASTNode, expr: ASTNode, start: usize, end: usize) -> Self {
+        Self {
+            kind: ASTKind::VarDeclarationStatement {
+                var: Box::new(var),
+                expr: Box::new(expr),
+            },
+            start,
+            end,
+        }
+    }
+
+    pub fn error(start: usize, end: usize) -> Self {
+        Self {
+            kind: ASTKind::Error,
+            start,
+            end,
+        }
+    }
 }
 
 #[derive(Debug)]
 pub struct ASTProgram {
-    pub nodes: Vec<ASTExpression>,
+    pub nodes: Vec<ASTNode>,
     pub filename: String,
     pub source: String,
 }

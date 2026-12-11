@@ -1,4 +1,7 @@
-use septc::{self, evaluate, interpreter::Value};
+use septc::{
+    self, evaluate,
+    interpreter::{Interpreter, Value},
+};
 
 // very basic testing
 #[test]
@@ -42,7 +45,7 @@ fn test() {
     for test in tests.iter() {
         current += 1;
 
-        let value = evaluate(test.1, "");
+        let value = evaluate(test.1, "", &mut Interpreter::new());
         match &test.2 {
             Ok(expected) => match value {
                 Ok(value) => {

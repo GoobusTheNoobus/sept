@@ -49,6 +49,12 @@ pub fn report_runtime_error(err: &RuntimeError, source: &str, filename: &str) {
         RuntimeErrorKind::UnknownName { name } => {
             message = format!("unknown name '{}'", name);
         }
+        RuntimeErrorKind::AlreadyDefinedName { name } => {
+            message = format!(
+                "name '{}' has already been defined in the current scope",
+                name
+            );
+        }
     }
 
     ariadne::Report::build(

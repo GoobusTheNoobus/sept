@@ -1,5 +1,7 @@
+use std::fmt::format;
+
 use crate::{
-    ast::{ASTExpression, ASTProgram},
+    ast::{ASTKind, ASTNode, ASTProgram},
     diagnostic::Diagnostic,
 };
 
@@ -11,13 +13,17 @@ pub enum TokenKind {
     Float,
     Identifier,
 
+    KeywordVar,
+
     Plus,
     Minus,
     Star,
     Slash,
+    Equal,
 
     LeftParenth,
     RightParenth,
+    Semicolon,
 }
 
 /// represents one token, including its location
@@ -181,6 +187,17 @@ impl Lexer {
                 true
             }
 
+            ';' => {
+                self.tokens.push(Token::new(
+                    ";",
+                    self.pos,
+                    self.pos + 1,
+                    TokenKind::Semicolon,
+                ));
+                self.next();
+                true
+            }
+
             '+' => {
                 self.tokens
                     .push(Token::new("+", self.pos, self.pos + 1, TokenKind::Plus));
@@ -215,6 +232,13 @@ impl Lexer {
                 true
             }
 
+            '=' => {
+                self.tokens
+                    .push(Token::new("=", self.pos, self.pos + 1, TokenKind::Equal));
+                self.next();
+                true
+            }
+
             _ => false,
         }
     }
@@ -237,8 +261,14 @@ impl Lexer {
         }
 
         let end = self.pos;
-        self.tokens
-            .push(Token::new(&text, start, end, TokenKind::Identifier));
+
+        // determine token kind, defaults to Identifier
+        let mut kind = TokenKind::Identifier;
+        if text == "var" {
+            kind = TokenKind::KeywordVar;
+        }
+
+        self.tokens.push(Token::new(&text, start, end, kind));
 
         true
     }
@@ -322,7 +352,16 @@ impl Parser {
         let mut ast = ASTProgram::new(&self.filename, &self.source);
 
         while !self.end() {
-            ast.nodes.push(self.parse_expr());
+            ast.nodes.push(self.parse_statement());
+
+            if self.expect(TokenKind::Semicolon).is_err() {
+                self.diagnostics.push(Diagnostic::new(
+                    format!("expected ';', found '{}'", self.peek().repr()),
+                    &self.filename,
+                    self.peek().start,
+                    self.peek().end,
+                ));
+            }
         }
 
         if !self.diagnostics.is_empty() {
@@ -332,15 +371,60 @@ impl Parser {
         Ok(ast)
     }
 
+    /// parses a statement, falls back to parsing expression
+    fn parse_statement(&mut self) -> ASTNode {
+        match self.peek().kind {
+            TokenKind::KeywordVar => {
+                let start = self.pos;
+
+                // consume 'var'
+                self.next();
+
+                let left = self.parse_expr();
+
+                match &left.kind {
+                    ASTKind::Identifier { name: _ } => {}
+                    _ => {
+                        self.diagnostics.push(Diagnostic::new(
+                            format!("invalid left-hand-side of assignment"),
+                            &self.filename,
+                            left.start,
+                            left.end,
+                        ));
+                    }
+                }
+
+                match self.expect(TokenKind::Equal) {
+                    Err(token) => {
+                        self.diagnostics.push(Diagnostic::new(
+                            format!("expected '=', found '{}'", token.repr()),
+                            &self.filename,
+                            self.pos,
+                            self.pos + 1,
+                        ));
+                    }
+                    Ok(_) => {}
+                }
+
+                let right = self.parse_expr();
+                let end = self.pos;
+
+                ASTNode::var_declaration(left, right, start, end)
+            }
+
+            _ => self.parse_expr(),
+        }
+    }
+
     /// parses an expression
-    fn parse_expr(&mut self) -> ASTExpression {
+    fn parse_expr(&mut self) -> ASTNode {
         // wrapper around the lowest precedence available
         // our parser uses the "recursive decent" approach
         self.parse_add()
     }
 
     /// parses addition and subtraction
-    fn parse_add(&mut self) -> ASTExpression {
+    fn parse_add(&mut self) -> ASTNode {
         let mut lhs = self.parse_multi();
         let start = lhs.start;
 
@@ -352,14 +436,14 @@ impl Parser {
             let rhs = self.parse_multi();
             let end = rhs.end;
 
-            lhs = ASTExpression::binary(lhs, rhs, op, start, end);
+            lhs = ASTNode::binary(lhs, rhs, op, start, end);
         }
 
         lhs
     }
 
     /// parses multiplication and division
-    fn parse_multi(&mut self) -> ASTExpression {
+    fn parse_multi(&mut self) -> ASTNode {
         let mut lhs = self.parse_unary();
         let start = lhs.start;
 
@@ -371,7 +455,7 @@ impl Parser {
             let rhs = self.parse_unary();
             let end = rhs.end;
 
-            lhs = ASTExpression::binary(lhs, rhs, op, start, end);
+            lhs = ASTNode::binary(lhs, rhs, op, start, end);
         }
 
         lhs
@@ -379,7 +463,7 @@ impl Parser {
 
     /// parses unary expressions like positive and negative
     /// for example: -2 is UnaryExpression with - being the operator and 2 being the expression
-    fn parse_unary(&mut self) -> ASTExpression {
+    fn parse_unary(&mut self) -> ASTNode {
         if !self.end()
             && (self.peek().kind == TokenKind::Plus || self.peek().kind == TokenKind::Minus)
         {
@@ -388,19 +472,19 @@ impl Parser {
             let expr = self.parse_unary();
             let end = expr.end;
 
-            ASTExpression::unary(expr, op, start, end)
+            ASTNode::unary(expr, op, start, end)
         } else {
             self.parse_primary()
         }
     }
 
     /// parses a literal value
-    fn parse_primary(&mut self) -> ASTExpression {
+    fn parse_primary(&mut self) -> ASTNode {
         let start = self.peek().start;
         let end = self.peek().end;
 
         match self.peek().kind {
-            TokenKind::Integer => ASTExpression::int(
+            TokenKind::Integer => ASTNode::int(
                 match self.next().text.parse::<i32>() {
                     Ok(int) => int,
                     Err(_) => {
@@ -417,7 +501,7 @@ impl Parser {
                 end,
             ),
 
-            TokenKind::Float => ASTExpression::float(
+            TokenKind::Float => ASTNode::float(
                 match self.next().text.parse::<f64>() {
                     Ok(float) => float,
                     Err(_) => {
@@ -434,7 +518,7 @@ impl Parser {
                 end,
             ),
 
-            TokenKind::Identifier => ASTExpression::identifier(&self.next().text, start, end),
+            TokenKind::Identifier => ASTNode::identifier(&self.next().text, start, end),
 
             TokenKind::LeftParenth => {
                 self.next();
@@ -466,7 +550,7 @@ impl Parser {
                     start,
                     end,
                 ));
-                ASTExpression::error(start, end)
+                ASTNode::error(start, end)
             }
         }
     }
