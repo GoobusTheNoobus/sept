@@ -36,10 +36,18 @@ fn repl() -> Result<(), ()> {
                     Ok(value) => value,
                     Err(septc::EvaluationError::CompilationError(diagnostics)) => {
                         septc::diagnostic::report_compilation_error(&diagnostics, &input);
+                        println!(
+                            "compiler message: {}",
+                            septc::diagnostic::pick_random_ragebait_message(),
+                        );
                         continue;
                     }
                     Err(septc::EvaluationError::RuntimeError(err)) => {
                         septc::diagnostic::report_runtime_error(&err, &input, "septcREPL");
+                        println!(
+                            "compiler message: {}",
+                            septc::diagnostic::pick_random_ragebait_message(),
+                        );
                         continue;
                     }
                 };
