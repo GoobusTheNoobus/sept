@@ -12,6 +12,7 @@ pub enum TokenKind {
     Identifier,
 
     KeywordVar,
+    KeywordCon,
 
     Plus,
     Minus,
@@ -288,6 +289,8 @@ impl Lexer {
         let mut kind = TokenKind::Identifier;
         if text == "var" {
             kind = TokenKind::KeywordVar;
+        } else if text == "con" {
+            kind = TokenKind::KeywordCon;
         }
 
         self.tokens.push(Token::new(&text, start, end, kind));
@@ -437,7 +440,45 @@ impl Parser {
                 let right = self.parse_expr();
                 let end = self.pos;
 
-                ASTNode::var_declaration(left, right, start, end)
+                ASTNode::var_declaration(left, right, false, start, end)
+            }
+
+            TokenKind::KeywordCon => {
+                let start = self.pos;
+
+                // consume 'var'
+                self.next();
+
+                let left = self.parse_expr_no_assignment();
+
+                match &left.kind {
+                    ASTKind::Identifier { name: _ } => {}
+                    _ => {
+                        self.diagnostics.push(Diagnostic::new(
+                            format!("invalid left-hand-side of assignment"),
+                            &self.filename,
+                            left.start,
+                            left.end,
+                        ));
+                    }
+                }
+
+                match self.expect(TokenKind::Equal) {
+                    Err(token) => {
+                        self.diagnostics.push(Diagnostic::new(
+                            format!("expected '=', found {}", token.repr()),
+                            &self.filename,
+                            self.pos,
+                            self.pos + 1,
+                        ));
+                    }
+                    Ok(_) => {}
+                }
+
+                let right = self.parse_expr();
+                let end = self.pos;
+
+                ASTNode::var_declaration(left, right, true, start, end)
             }
 
             TokenKind::LeftBrace => {
@@ -500,7 +541,7 @@ impl Parser {
 
     /// parses an assignment (like `x = 5`) which btw is an expression
     fn parse_assignment(&mut self) -> ASTNode {
-        let mut lhs = self.parse_add();
+        let lhs = self.parse_add();
 
         if !self.end() && self.peek().kind == TokenKind::Equal {
             self.next();

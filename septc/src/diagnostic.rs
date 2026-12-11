@@ -1,7 +1,4 @@
-use std::{
-    cmp::{max, min},
-    fmt::format,
-};
+use std::cmp::{max, min};
 
 use crate::interpreter::{RuntimeError, RuntimeErrorKind};
 

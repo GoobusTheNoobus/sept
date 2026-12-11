@@ -24,6 +24,7 @@ pub enum ASTKind {
     VarDeclarationStatement {
         var: Box<ASTNode>,
         expr: Box<ASTNode>,
+        constant: bool,
     },
     VarAssignmentExpression {
         var: Box<ASTNode>,
@@ -103,11 +104,18 @@ impl ASTNode {
         }
     }
 
-    pub fn var_declaration(var: ASTNode, expr: ASTNode, start: usize, end: usize) -> Self {
+    pub fn var_declaration(
+        var: ASTNode,
+        expr: ASTNode,
+        constant: bool,
+        start: usize,
+        end: usize,
+    ) -> Self {
         Self {
             kind: ASTKind::VarDeclarationStatement {
                 var: Box::new(var),
                 expr: Box::new(expr),
+                constant,
             },
             start,
             end,

@@ -290,7 +290,11 @@ impl Interpreter {
                 }
             }
 
-            ASTKind::VarDeclarationStatement { var, expr } => {
+            ASTKind::VarDeclarationStatement {
+                var,
+                expr,
+                constant,
+            } => {
                 let name = match &var.kind {
                     ASTKind::Identifier { name } => name,
                     _ => unreachable!(),
@@ -309,7 +313,13 @@ impl Interpreter {
                         Ok(value) => value,
                         Err(err) => return Err(err),
                     };
-                    self.symbols.define(name, &value);
+
+                    if *constant {
+                        self.symbols.define_constant(name, &value);
+                    } else {
+                        self.symbols.define(name, &value);
+                    }
+
                     Ok(Value::VoidType)
                 }
             }
@@ -352,16 +362,17 @@ impl Interpreter {
             ASTKind::Block { nodes } => {
                 self.symbols.push();
 
-                for node in nodes.iter() {
-                    match self.run_node(node, program) {
-                        Ok(_) => {}
-                        Err(err) => return Err(err),
-                    };
-                }
+                let result = (|| {
+                    for node in nodes {
+                        self.run_node(node, program)?;
+                    }
+
+                    Ok(Value::VoidType)
+                })();
 
                 self.symbols.pop();
 
-                Ok(Value::VoidType)
+                result
             }
 
             _ => {
