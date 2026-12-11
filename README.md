@@ -1,5 +1,6 @@
 # sept
 Sept is a WIP programming language. Solved my programming language crisis! 
+It is VERY early in development. Do not expect it to resemble anything like a language!
 
 ## What is it
 A programming language that is inspired by my style - what I want from my programming language.
