@@ -45,6 +45,12 @@ pub fn report_runtime_error(err: &RuntimeError, source: &str, filename: &str) {
         RuntimeErrorKind::MutatingConstant { name } => {
             format!("cannot change immutable '{}'", name)
         }
+        RuntimeErrorKind::UnsupportedBinaryOperation { op } => {
+            format!("unsupported binary operation '{op}' of given operands")
+        }
+        RuntimeErrorKind::UnsupportedUnaryOperation { op } => {
+            format!("unsuppored unary operation '{op}' of given operand")
+        }
     };
 
     emit_diagnostic(&message, filename, err.start, err.end, source);

@@ -9,6 +9,9 @@ pub enum ASTKind {
     Float {
         value: f64,
     },
+    Boolean {
+        value: bool,
+    },
     Identifier {
         name: String,
     },
@@ -58,6 +61,14 @@ impl ASTNode {
     pub fn float(value: f64, start: usize, end: usize) -> Self {
         Self {
             kind: ASTKind::Float { value },
+            start,
+            end,
+        }
+    }
+
+    pub fn boolean(value: bool, start: usize, end: usize) -> Self {
+        Self {
+            kind: ASTKind::Boolean { value },
             start,
             end,
         }

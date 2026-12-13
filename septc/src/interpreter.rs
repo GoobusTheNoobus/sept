@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use crate::{
     ast::{ASTKind, ASTNode, ASTProgram},
+    interpreter::Value::Boolean,
     parse::TokenKind,
 };
 
@@ -13,6 +14,8 @@ pub enum RuntimeErrorKind {
     UnknownName { name: String },
     AlreadyDefinedName { name: String },
     MutatingConstant { name: String },
+    UnsupportedBinaryOperation { op: String },
+    UnsupportedUnaryOperation { op: String },
 }
 
 /// contains the tagged enum alongside general info
@@ -27,6 +30,7 @@ pub struct RuntimeError {
 pub enum Value {
     Integer(i32),
     Float(f64),
+    Boolean(bool),
     VoidType,
 }
 
@@ -39,6 +43,9 @@ impl std::fmt::Display for Value {
             Self::Float(float) => {
                 write!(f, "{}", float)
             }
+            Self::Boolean(boo) => {
+                write!(f, "{}", boo) // BOO!!! :D
+            }
             Self::VoidType => {
                 panic!("Value::VoidType isn't printable.");
             }
@@ -48,8 +55,6 @@ impl std::fmt::Display for Value {
 
 /// represents a variable or function or any value attatched to an identifier name
 pub struct Symbol {
-    #[allow(dead_code)]
-    name: String,
     value: Value,
     constant: bool,
 }
@@ -79,7 +84,6 @@ impl Scope {
     /// defines a variable/symbol
     pub fn define(&mut self, name: &str, value: &Value) {
         self.map.entry(name.to_string()).or_insert(Symbol {
-            name: name.to_string(),
             value: value.clone(),
             constant: false,
         });
@@ -88,7 +92,6 @@ impl Scope {
     /// defines a constant
     pub fn define_constant(&mut self, name: &str, value: &Value) {
         self.map.entry(name.to_string()).or_insert(Symbol {
-            name: name.to_string(),
             value: value.clone(),
             constant: true,
         });
@@ -138,7 +141,7 @@ impl ScopeStack {
     /// since local variables shadow more global ones
     pub fn lookup_all_scopes(&self, name: &str) -> Option<&Symbol> {
         for scope in self.stack.iter().rev() {
-            match scope.lookup(&name) {
+            match scope.lookup(name) {
                 Some(s) => {
                     return Some(s);
                 }
@@ -175,24 +178,18 @@ pub struct Interpreter {
 
 impl Interpreter {
     pub fn new() -> Self {
-        Self {
-            symbols: ScopeStack::new(),
-        }
+        let mut symbols = ScopeStack::new();
+        symbols.define_constant("__COOL_NUMBER", &Value::Integer(67));
+        Self { symbols }
     }
 
     /// execute one ASTProgram
     pub fn run(&mut self, program: &ASTProgram) -> Result<Value, RuntimeError> {
-        self.symbols
-            .define_constant("__COOL_NUMBER", &Value::Integer(67));
-
         // stores the last value just in case the caller needs it, like repl
         let mut last_value: Value = Value::VoidType;
 
         for node in program.nodes.iter() {
-            let value = match self.run_node(node, program) {
-                Ok(value) => value,
-                Err(err) => return Err(err),
-            };
+            let value = self.run_node(node)?;
 
             last_value = value;
         }
@@ -201,183 +198,304 @@ impl Interpreter {
     }
 
     /// executes a particular node of the AST
-    fn run_node(&mut self, node: &ASTNode, program: &ASTProgram) -> Result<Value, RuntimeError> {
+    fn run_node(&mut self, node: &ASTNode) -> Result<Value, RuntimeError> {
         match &node.kind {
-            // literal values
             ASTKind::Integer { value } => Ok(Value::Integer(*value)),
             ASTKind::Float { value } => Ok(Value::Float(*value)),
-            ASTKind::BinaryExpression { lhs, rhs, op } => {
-                let value_lhs = match self.run_node(&lhs, program) {
-                    Ok(lhs) => lhs,
-                    Err(err) => return Err(err),
-                };
+            ASTKind::Boolean { value } => Ok(Value::Boolean(*value)),
+            ASTKind::BinaryExpression { lhs, rhs, op } => self.run_binary(node, lhs, rhs, *op),
 
-                let value_rhs = match self.run_node(&rhs, program) {
-                    Ok(rhs) => rhs,
-                    Err(err) => return Err(err),
-                };
+            ASTKind::UnaryExpression { expr, op } => self.run_unary(node, expr, *op),
 
-                let is_float =
-                    matches!(value_lhs, Value::Float(_)) || matches!(value_rhs, Value::Float(_));
-
-                if is_float {
-                    // convert both operands to float
-                    let float_lhs = match value_lhs {
-                        Value::Integer(int) => int as f64,
-                        Value::Float(float) => float,
-                        _ => unreachable!(),
-                    };
-
-                    let float_rhs = match value_rhs {
-                        Value::Integer(int) => int as f64,
-                        Value::Float(float) => float,
-                        _ => unreachable!(),
-                    };
-
-                    return Ok(Value::Float(Self::calculate_math_floats(
-                        float_lhs, float_rhs, *op,
-                    )));
-                }
-
-                let int_lhs = match value_lhs {
-                    Value::Integer(int) => int,
-                    _ => unreachable!(),
-                };
-
-                let int_rhs = match value_rhs {
-                    Value::Integer(int) => int,
-                    _ => unreachable!(),
-                };
-
-                match Self::calculate_math_int(int_lhs, int_rhs, *op) {
-                    Ok(res) => Ok(Value::Integer(res)),
-                    Err(_) => Err(RuntimeError {
-                        kind: RuntimeErrorKind::DivisionByZero,
-                        start: node.start,
-                        end: node.end,
-                    }),
-                }
-            }
-
-            ASTKind::UnaryExpression { expr, op } => {
-                let value = match self.run_node(&expr, program) {
-                    Ok(value) => value,
-                    Err(err) => return Err(err),
-                };
-
-                match op {
-                    TokenKind::Plus => Ok(value),
-                    TokenKind::Minus => match value {
-                        Value::Integer(int) => Ok(Value::Integer(-int)),
-                        Value::Float(float) => Ok(Value::Float(-float)),
-                        _ => unreachable!(),
-                    },
-                    _ => unreachable!(),
-                }
-            }
-
-            ASTKind::Identifier { name } => {
-                if let Some(symbol) = self.symbols.lookup_all_scopes(name) {
-                    Ok(symbol.value.to_owned())
-                } else {
-                    Err(RuntimeError {
-                        kind: RuntimeErrorKind::UnknownName {
-                            name: name.to_string(),
-                        },
-                        start: node.start,
-                        end: node.end,
-                    })
-                }
-            }
+            ASTKind::Identifier { name } => self.run_identifier(node, name),
 
             ASTKind::VarDeclarationStatement {
                 var,
                 expr,
                 constant,
-            } => {
-                let name = match &var.kind {
-                    ASTKind::Identifier { name } => name,
-                    _ => unreachable!(),
-                };
-
-                if let Some(_) = self.symbols.lookup_top_scope(name) {
-                    Err(RuntimeError {
-                        kind: RuntimeErrorKind::AlreadyDefinedName {
-                            name: name.to_string(),
-                        },
-                        start: var.start,
-                        end: var.end,
-                    })
-                } else {
-                    let value = match self.run_node(&expr, &program) {
-                        Ok(value) => value,
-                        Err(err) => return Err(err),
-                    };
-
-                    if *constant {
-                        self.symbols.define_constant(name, &value);
-                    } else {
-                        self.symbols.define(name, &value);
-                    }
-
-                    Ok(Value::VoidType)
-                }
-            }
+            } => self.run_var_declaration(var, expr, *constant),
 
             ASTKind::VarAssignmentExpression { var, expr } => {
-                let name = match &var.kind {
-                    ASTKind::Identifier { name } => name,
-                    _ => unreachable!(),
-                };
-
-                let rhs = match self.run_node(expr, &program) {
-                    Ok(rhs) => rhs,
-                    Err(err) => return Err(err),
-                };
-
-                if let Some(symbol) = self.symbols.lookup_all_scopes_mut(&name) {
-                    if symbol.constant {
-                        return Err(RuntimeError {
-                            kind: RuntimeErrorKind::MutatingConstant {
-                                name: name.to_string(),
-                            },
-                            start: node.start,
-                            end: node.end,
-                        });
-                    }
-
-                    symbol.value = rhs.clone();
-                    Ok(rhs)
-                } else {
-                    Err(RuntimeError {
-                        kind: RuntimeErrorKind::UnknownName {
-                            name: name.to_string(),
-                        },
-                        start: node.start,
-                        end: node.end,
-                    })
-                }
+                self.run_var_assignment(node, var, expr)
             }
 
-            ASTKind::Block { nodes } => {
-                self.symbols.push();
-
-                let result = (|| {
-                    for node in nodes {
-                        self.run_node(node, program)?;
-                    }
-
-                    Ok(Value::VoidType)
-                })();
-
-                self.symbols.pop();
-
-                result
-            }
+            ASTKind::Block { nodes } => self.run_block(nodes),
 
             _ => {
                 unreachable!()
             }
+        }
+    }
+
+    fn run_block(&mut self, nodes: &[ASTNode]) -> Result<Value, RuntimeError> {
+        self.symbols.push();
+
+        let result = (|| {
+            for node in nodes {
+                self.run_node(node)?;
+            }
+
+            Ok(Value::VoidType)
+        })();
+
+        self.symbols.pop();
+
+        result
+    }
+
+    fn run_binary(
+        &mut self,
+        node: &ASTNode,
+        lhs: &ASTNode,
+        rhs: &ASTNode,
+        op: TokenKind,
+    ) -> Result<Value, RuntimeError> {
+        let lhs_value = self.run_node(&lhs)?;
+
+        let is_logical = op == TokenKind::AndAnd || op == TokenKind::OrOr;
+
+        if is_logical {
+            match op {
+                TokenKind::OrOr => {
+                    let lhs_bool = match lhs_value {
+                        Boolean(b) => b,
+                        _ => {
+                            return Err(RuntimeError {
+                                kind: RuntimeErrorKind::UnsupportedBinaryOperation {
+                                    op: op.as_operator_string(),
+                                },
+                                start: node.start,
+                                end: node.end,
+                            });
+                        }
+                    };
+
+                    if lhs_bool {
+                        return Ok(Value::Boolean(true));
+                    }
+
+                    let rhs_value = self.run_node(&rhs)?;
+
+                    let rhs_bool = match rhs_value {
+                        Boolean(b) => b,
+                        _ => {
+                            return Err(RuntimeError {
+                                kind: RuntimeErrorKind::UnsupportedBinaryOperation {
+                                    op: op.as_operator_string(),
+                                },
+                                start: node.start,
+                                end: node.end,
+                            });
+                        }
+                    };
+
+                    return Ok(Value::Boolean(rhs_bool));
+                }
+                TokenKind::AndAnd => {
+                    let lhs_bool = match lhs_value {
+                        Boolean(b) => b,
+                        _ => {
+                            return Err(RuntimeError {
+                                kind: RuntimeErrorKind::UnsupportedBinaryOperation {
+                                    op: op.as_operator_string(),
+                                },
+                                start: node.start,
+                                end: node.end,
+                            });
+                        }
+                    };
+
+                    if !lhs_bool {
+                        return Ok(Value::Boolean(false));
+                    }
+
+                    let rhs_value = self.run_node(&rhs)?;
+
+                    let rhs_bool = match rhs_value {
+                        Boolean(b) => b,
+                        _ => {
+                            return Err(RuntimeError {
+                                kind: RuntimeErrorKind::UnsupportedBinaryOperation {
+                                    op: op.as_operator_string(),
+                                },
+                                start: node.start,
+                                end: node.end,
+                            });
+                        }
+                    };
+
+                    return Ok(Value::Boolean(rhs_bool));
+                }
+                _ => {}
+            }
+        }
+
+        let rhs_value = self.run_node(&rhs)?;
+
+        let is_numeric = (matches!(lhs_value, Value::Float(_))
+            || matches!(lhs_value, Value::Integer(_)))
+            && (matches!(rhs_value, Value::Float(_)) || matches!(rhs_value, Value::Integer(_)));
+        let is_float = matches!(lhs_value, Value::Float(_)) || matches!(rhs_value, Value::Float(_));
+
+        if is_numeric {
+            if is_float {
+                // convert both operands to float
+                let float_lhs = match lhs_value {
+                    Value::Integer(int) => int as f64,
+                    Value::Float(float) => float,
+                    _ => unreachable!(),
+                };
+
+                let float_rhs = match rhs_value {
+                    Value::Integer(int) => int as f64,
+                    Value::Float(float) => float,
+                    _ => unreachable!(),
+                };
+
+                return Ok(Value::Float(Self::calculate_math_floats(
+                    float_lhs, float_rhs, op,
+                )));
+            }
+
+            let int_lhs = match lhs_value {
+                Value::Integer(int) => int,
+                _ => unreachable!(),
+            };
+
+            let int_rhs = match rhs_value {
+                Value::Integer(int) => int,
+                _ => unreachable!(),
+            };
+
+            match Self::calculate_math_int(int_lhs, int_rhs, op) {
+                Ok(res) => Ok(Value::Integer(res)),
+                Err(_) => Err(RuntimeError {
+                    kind: RuntimeErrorKind::DivisionByZero,
+                    start: node.start,
+                    end: node.end,
+                }),
+            }
+        } else {
+            Err(RuntimeError {
+                kind: RuntimeErrorKind::UnsupportedBinaryOperation {
+                    op: op.as_operator_string(),
+                },
+                start: node.start,
+                end: node.end,
+            })
+        }
+    }
+
+    fn run_unary(
+        &mut self,
+        node: &ASTNode,
+        expr: &ASTNode,
+        op: TokenKind,
+    ) -> Result<Value, RuntimeError> {
+        let value = self.run_node(&expr)?;
+        let is_numeric = (matches!(value, Value::Float(_)) || matches!(value, Value::Integer(_)));
+
+        if !is_numeric {
+            return Err(RuntimeError {
+                kind: RuntimeErrorKind::UnsupportedUnaryOperation {
+                    op: op.as_operator_string(),
+                },
+                start: node.start,
+                end: node.end,
+            });
+        }
+
+        match op {
+            TokenKind::Plus => Ok(value),
+            TokenKind::Minus => match value {
+                Value::Integer(int) => Ok(Value::Integer(-int)),
+                Value::Float(float) => Ok(Value::Float(-float)),
+                _ => unreachable!(),
+            },
+            _ => unreachable!(),
+        }
+    }
+
+    fn run_identifier(&mut self, node: &ASTNode, name: &str) -> Result<Value, RuntimeError> {
+        if let Some(symbol) = self.symbols.lookup_all_scopes(name) {
+            Ok(symbol.value.to_owned())
+        } else {
+            Err(RuntimeError {
+                kind: RuntimeErrorKind::UnknownName {
+                    name: name.to_string(),
+                },
+                start: node.start,
+                end: node.end,
+            })
+        }
+    }
+
+    fn run_var_declaration(
+        &mut self,
+        var: &ASTNode,
+        expr: &ASTNode,
+        constant: bool,
+    ) -> Result<Value, RuntimeError> {
+        let name = match &var.kind {
+            ASTKind::Identifier { name } => name,
+            _ => unreachable!(),
+        };
+
+        if self.symbols.lookup_top_scope(name).is_some() {
+            Err(RuntimeError {
+                kind: RuntimeErrorKind::AlreadyDefinedName {
+                    name: name.to_string(),
+                },
+                start: var.start,
+                end: var.end,
+            })
+        } else {
+            let value = self.run_node(&expr)?;
+
+            if constant {
+                self.symbols.define_constant(name, &value);
+            } else {
+                self.symbols.define(name, &value);
+            }
+
+            Ok(Value::VoidType)
+        }
+    }
+
+    fn run_var_assignment(
+        &mut self,
+        node: &ASTNode,
+        var: &ASTNode,
+        expr: &ASTNode,
+    ) -> Result<Value, RuntimeError> {
+        let name = match &var.kind {
+            ASTKind::Identifier { name } => name,
+            _ => unreachable!(),
+        };
+
+        let rhs = self.run_node(expr)?;
+
+        if let Some(symbol) = self.symbols.lookup_all_scopes_mut(name) {
+            if symbol.constant {
+                return Err(RuntimeError {
+                    kind: RuntimeErrorKind::MutatingConstant {
+                        name: name.to_string(),
+                    },
+                    start: node.start,
+                    end: node.end,
+                });
+            }
+
+            symbol.value = rhs.clone();
+            Ok(rhs)
+        } else {
+            Err(RuntimeError {
+                kind: RuntimeErrorKind::UnknownName {
+                    name: name.to_string(),
+                },
+                start: node.start,
+                end: node.end,
+            })
         }
     }
 

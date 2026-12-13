@@ -10,6 +10,7 @@ pub enum TokenKind {
     Integer,
     Float,
     Identifier,
+    Boolean,
 
     KeywordVar,
     KeywordCon,
@@ -20,11 +21,32 @@ pub enum TokenKind {
     Slash,
     Equal,
 
+    AndAnd,
+    OrOr,
+    Bang,
+
     LeftParenth,
     RightParenth,
     LeftBrace,
     RightBrace,
     Semicolon,
+}
+
+impl TokenKind {
+    /// gets the operator representation if the token is an operator
+    pub fn as_operator_string(&self) -> String {
+        match &self {
+            Self::AndAnd => "&&".to_string(),
+            Self::OrOr => "||".to_string(),
+            Self::Bang => "!".to_string(),
+            Self::Plus => "+".to_string(),
+            Self::Minus => "-".to_string(),
+            Self::Star => "*".to_string(),
+            Self::Slash => "/".to_string(),
+            Self::Equal => "=".to_string(),
+            _ => unreachable!(),
+        }
+    }
 }
 
 /// represents one token, including its location
@@ -255,6 +277,28 @@ impl Lexer {
                 true
             }
 
+            '&' => {
+                if self.peek_offset(1) == '&' {
+                    self.tokens
+                        .push(Token::new("&&", self.pos, self.pos + 2, TokenKind::AndAnd));
+                    self.next_multiple(2);
+                    true
+                } else {
+                    false
+                }
+            }
+
+            '|' => {
+                if self.peek_offset(1) == '|' {
+                    self.tokens
+                        .push(Token::new("||", self.pos, self.pos + 2, TokenKind::OrOr));
+                    self.next_multiple(2);
+                    true
+                } else {
+                    false
+                }
+            }
+
             '=' => {
                 self.tokens
                     .push(Token::new("=", self.pos, self.pos + 1, TokenKind::Equal));
@@ -291,6 +335,8 @@ impl Lexer {
             kind = TokenKind::KeywordVar;
         } else if text == "con" {
             kind = TokenKind::KeywordCon;
+        } else if text == "true" || text == "false" {
+            kind = TokenKind::Boolean;
         }
 
         self.tokens.push(Token::new(&text, start, end, kind));
@@ -536,12 +582,12 @@ impl Parser {
 
     // parses an expression but skips parse_assignment
     fn parse_expr_no_assignment(&mut self) -> ASTNode {
-        self.parse_add()
+        self.parse_logical_or()
     }
 
     /// parses an assignment (like `x = 5`) which btw is an expression
     fn parse_assignment(&mut self) -> ASTNode {
-        let lhs = self.parse_add();
+        let lhs = self.parse_expr_no_assignment();
 
         if !self.end() && self.peek().kind == TokenKind::Equal {
             self.next();
@@ -566,6 +612,40 @@ impl Parser {
         } else {
             lhs
         }
+    }
+
+    /// parses logical or ||
+    fn parse_logical_or(&mut self) -> ASTNode {
+        let mut lhs = self.parse_logical_and();
+        let start = lhs.start;
+
+        while !self.end() && (self.peek().kind == TokenKind::OrOr) {
+            let op = self.next().kind;
+
+            let rhs = self.parse_logical_and();
+            let end = rhs.end;
+
+            lhs = ASTNode::binary(lhs, rhs, op, start, end);
+        }
+
+        lhs
+    }
+
+    /// parses logical and &&
+    fn parse_logical_and(&mut self) -> ASTNode {
+        let mut lhs = self.parse_add();
+        let start = lhs.start;
+
+        while !self.end() && (self.peek().kind == TokenKind::AndAnd) {
+            let op = self.next().kind;
+
+            let rhs = self.parse_add();
+            let end = rhs.end;
+
+            lhs = ASTNode::binary(lhs, rhs, op, start, end);
+        }
+
+        lhs
     }
 
     /// parses addition and subtraction
@@ -657,6 +737,23 @@ impl Parser {
                             end,
                         ));
                         0.0
+                    }
+                },
+                start,
+                end,
+            ),
+
+            TokenKind::Boolean => ASTNode::boolean(
+                match self.next().text.parse::<bool>() {
+                    Ok(b) => b,
+                    Err(_) => {
+                        self.diagnostics.push(Diagnostic::new(
+                            format!("invalid boolean literal"),
+                            &self.filename,
+                            start,
+                            end,
+                        ));
+                        false
                     }
                 },
                 start,
