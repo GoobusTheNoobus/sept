@@ -32,3 +32,8 @@ Running:
 ## How to use
 Right now, SeptC(ompiler) doesn't support compiling from a source file, only REPL
 is supported. Launching the executable will bring you there.
+
+## My ambitions
+I hope to make Sept self-hosted someday, with it compiling bytecode targetting a 
+Virtual Machine that I will implement in Rust. 
+
