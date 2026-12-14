@@ -31,6 +31,7 @@ pub enum Value {
     Integer(i32),
     Float(f64),
     Boolean(bool),
+    String(String),
     VoidType,
 }
 
@@ -46,8 +47,11 @@ impl std::fmt::Display for Value {
             Self::Boolean(boo) => {
                 write!(f, "{}", boo) // BOO!!! :D
             }
+            Self::String(s) => {
+                write!(f, "{}", s)
+            }
             Self::VoidType => {
-                panic!("Value::VoidType isn't printable.");
+                write!(f, "")
             }
         }
     }
@@ -202,6 +206,7 @@ impl Interpreter {
         match &node.kind {
             ASTKind::Integer { value } => Ok(Value::Integer(*value)),
             ASTKind::Float { value } => Ok(Value::Float(*value)),
+            ASTKind::String { value } => Ok(Value::String(value.clone())),
             ASTKind::Boolean { value } => Ok(Value::Boolean(*value)),
             ASTKind::BinaryExpression { lhs, rhs, op } => self.run_binary(node, lhs, rhs, *op),
 
@@ -332,6 +337,15 @@ impl Interpreter {
 
         let rhs_value = self.run_node(&rhs)?;
 
+        let is_string_concat = op == TokenKind::Plus
+            && (matches!(lhs_value, Value::String(_)) || matches!(rhs_value, Value::String(_)));
+        if is_string_concat {
+            let lhs_string = format!("{lhs_value}");
+            let rhs_string = format!("{rhs_value}");
+
+            return Ok(Value::String(lhs_string + &rhs_string));
+        }
+
         let is_equality = op == TokenKind::EqualEqual || op == TokenKind::BangEqual;
         let is_relational = op == TokenKind::MoreEqual
             || op == TokenKind::MoreThan
@@ -355,6 +369,10 @@ impl Interpreter {
                 },
                 Value::Boolean(bool_lhs) => match rhs_value {
                     Value::Boolean(bool_rhs) => bool_lhs == bool_rhs,
+                    _ => false,
+                },
+                Value::String(str_lhs) => match rhs_value {
+                    Value::String(str_rhs) => str_rhs == str_lhs,
                     _ => false,
                 },
                 Value::VoidType => matches!(rhs_value, Value::VoidType),

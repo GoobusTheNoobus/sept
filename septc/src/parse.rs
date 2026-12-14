@@ -9,8 +9,9 @@ pub enum TokenKind {
     EndOfFile,
     Integer,
     Float,
-    Identifier,
+    String,
     Boolean,
+    Identifier,
 
     KeywordVar,
     KeywordCon,
@@ -86,6 +87,8 @@ impl Token {
     pub fn repr(&self) -> String {
         if self.kind == TokenKind::EndOfFile {
             "EOF".to_string()
+        } else if self.kind == TokenKind::String {
+            format!("{:?}", self.text)
         } else {
             format!("'{}'", self.text)
         }
@@ -125,6 +128,10 @@ impl Lexer {
             }
 
             if self.try_lex_word() {
+                continue;
+            }
+
+            if self.try_lex_string() {
                 continue;
             }
 
@@ -418,6 +425,78 @@ impl Lexer {
         }
 
         self.tokens.push(Token::new(&text, start, end, kind));
+
+        true
+    }
+
+    /// tries to lex a string literal, lex the word and returns true if successful,
+    /// returns false if not.
+    fn try_lex_string(&mut self) -> bool {
+        if self.peek() != '"' {
+            return false;
+        }
+
+        let mut text = String::new();
+        let start = self.pos;
+
+        self.next(); // consume opening '"'
+
+        // identifier bodies can have a letter, underscore, or a number
+        while !self.end() && self.peek() != '"' && self.peek() != '\n' {
+            text.push(match self.peek() {
+                '\\' => {
+                    self.next();
+
+                    match self.peek() {
+                        'n' => '\n',
+                        'r' => '\r',
+                        '\'' => '\'',
+                        '"' => '"',
+                        't' => '\t',
+                        '\\' => '\\',
+                        '\n' => {
+                            // unterminated string literal
+                            self.diagnostics.push(Diagnostic::new(
+                                format!("unterminated string literal"),
+                                &self.filename,
+                                self.pos,
+                                self.pos,
+                            ));
+                            break;
+                        }
+                        c => {
+                            self.diagnostics.push(Diagnostic::new(
+                                format!("unknown escape sequence"),
+                                &self.filename,
+                                self.pos,
+                                self.pos + 1,
+                            ));
+                            c
+                        }
+                    }
+                }
+
+                _ => self.peek(),
+            });
+
+            self.next();
+        }
+
+        if self.peek() == '"' {
+            self.next();
+        } else {
+            self.diagnostics.push(Diagnostic::new(
+                format!("unterminated string literal"),
+                &self.filename,
+                self.pos,
+                self.pos,
+            ));
+        }
+
+        let end = self.pos;
+
+        self.tokens
+            .push(Token::new(&text, start, end, TokenKind::String));
 
         true
     }
@@ -864,6 +943,8 @@ impl Parser {
                 start,
                 end,
             ),
+
+            TokenKind::String => ASTNode::string(&self.next().text, start, end),
 
             TokenKind::Boolean => ASTNode::boolean(
                 match self.next().text.parse::<bool>() {
