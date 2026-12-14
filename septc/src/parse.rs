@@ -25,6 +25,13 @@ pub enum TokenKind {
     OrOr,
     Bang,
 
+    EqualEqual,
+    BangEqual,
+    LessThan,
+    MoreThan,
+    LessEqual,
+    MoreEqual,
+
     LeftParenth,
     RightParenth,
     LeftBrace,
@@ -44,6 +51,12 @@ impl TokenKind {
             Self::Star => "*".to_string(),
             Self::Slash => "/".to_string(),
             Self::Equal => "=".to_string(),
+            Self::EqualEqual => "==".to_string(),
+            Self::BangEqual => "!=".to_string(),
+            Self::LessEqual => "<=".to_string(),
+            Self::LessThan => "<".to_string(),
+            Self::MoreEqual => ">=".to_string(),
+            Self::MoreThan => ">".to_string(),
             _ => unreachable!(),
         }
     }
@@ -300,10 +313,75 @@ impl Lexer {
             }
 
             '=' => {
-                self.tokens
-                    .push(Token::new("=", self.pos, self.pos + 1, TokenKind::Equal));
-                self.next();
-                true
+                if self.peek_offset(1) == '=' {
+                    self.tokens.push(Token::new(
+                        "==",
+                        self.pos,
+                        self.pos + 2,
+                        TokenKind::EqualEqual,
+                    ));
+                    self.next_multiple(2);
+                    true
+                } else {
+                    self.tokens
+                        .push(Token::new("=", self.pos, self.pos + 1, TokenKind::Equal));
+                    self.next();
+                    true
+                }
+            }
+
+            '!' => {
+                if self.peek_offset(1) == '=' {
+                    self.tokens.push(Token::new(
+                        "!=",
+                        self.pos,
+                        self.pos + 2,
+                        TokenKind::BangEqual,
+                    ));
+                    self.next_multiple(2);
+                    true
+                } else {
+                    self.tokens
+                        .push(Token::new("!", self.pos, self.pos + 1, TokenKind::Bang));
+                    self.next();
+                    true
+                }
+            }
+
+            '>' => {
+                if self.peek_offset(1) == '=' {
+                    self.tokens.push(Token::new(
+                        ">=",
+                        self.pos,
+                        self.pos + 2,
+                        TokenKind::MoreEqual,
+                    ));
+                    self.next_multiple(2);
+                    true
+                } else {
+                    self.tokens
+                        .push(Token::new(">", self.pos, self.pos + 1, TokenKind::MoreThan));
+                    self.next();
+                    true
+                }
+            }
+
+            '<' => {
+                if self.peek_offset(1) == '=' {
+                    self.tokens.push(Token::new(
+                        "<=",
+                        self.pos,
+                        self.pos + 2,
+                        TokenKind::LessEqual,
+                    ));
+                    self.next_multiple(2);
+                    true
+                } else {
+                    self.tokens
+                        .push(Token::new("<", self.pos, self.pos + 1, TokenKind::LessThan));
+                    self.next();
+                    true
+                }
             }
 
             _ => false,
@@ -633,10 +711,52 @@ impl Parser {
 
     /// parses logical and &&
     fn parse_logical_and(&mut self) -> ASTNode {
-        let mut lhs = self.parse_add();
+        let mut lhs = self.parse_equality();
         let start = lhs.start;
 
         while !self.end() && (self.peek().kind == TokenKind::AndAnd) {
+            let op = self.next().kind;
+
+            let rhs = self.parse_equality();
+            let end = rhs.end;
+
+            lhs = ASTNode::binary(lhs, rhs, op, start, end);
+        }
+
+        lhs
+    }
+
+    /// parses equality '==' or '!='
+    fn parse_equality(&mut self) -> ASTNode {
+        let mut lhs: ASTNode = self.parse_relational();
+        let start = lhs.start;
+
+        while !self.end()
+            && (self.peek().kind == TokenKind::EqualEqual
+                || self.peek().kind == TokenKind::BangEqual)
+        {
+            let op = self.next().kind;
+
+            let rhs = self.parse_relational();
+            let end = rhs.end;
+
+            lhs = ASTNode::binary(lhs, rhs, op, start, end);
+        }
+
+        lhs
+    }
+
+    /// parses relational comparison operators, like '>' or '>='
+    fn parse_relational(&mut self) -> ASTNode {
+        let mut lhs: ASTNode = self.parse_add();
+        let start = lhs.start;
+
+        while !self.end()
+            && (self.peek().kind == TokenKind::MoreEqual
+                || self.peek().kind == TokenKind::MoreThan
+                || self.peek().kind == TokenKind::LessEqual
+                || self.peek().kind == TokenKind::LessThan)
+        {
             let op = self.next().kind;
 
             let rhs = self.parse_add();
@@ -690,7 +810,9 @@ impl Parser {
     /// for example: -2 is UnaryExpression with - being the operator and 2 being the expression
     fn parse_unary(&mut self) -> ASTNode {
         if !self.end()
-            && (self.peek().kind == TokenKind::Plus || self.peek().kind == TokenKind::Minus)
+            && (self.peek().kind == TokenKind::Plus
+                || self.peek().kind == TokenKind::Minus
+                || self.peek().kind == TokenKind::Bang)
         {
             let start = self.peek().start;
             let op = self.next().kind;

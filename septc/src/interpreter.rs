@@ -332,12 +332,90 @@ impl Interpreter {
 
         let rhs_value = self.run_node(&rhs)?;
 
+        let is_equality = op == TokenKind::EqualEqual || op == TokenKind::BangEqual;
+        let is_relational = op == TokenKind::MoreEqual
+            || op == TokenKind::MoreThan
+            || op == TokenKind::LessEqual
+            || op == TokenKind::LessThan;
         let is_numeric = (matches!(lhs_value, Value::Float(_))
             || matches!(lhs_value, Value::Integer(_)))
             && (matches!(rhs_value, Value::Float(_)) || matches!(rhs_value, Value::Integer(_)));
-        let is_float = matches!(lhs_value, Value::Float(_)) || matches!(rhs_value, Value::Float(_));
+
+        if is_equality {
+            let is_equal: bool = match lhs_value {
+                Value::Integer(int_lhs) => match rhs_value {
+                    Value::Integer(int_rhs) => int_lhs == int_rhs,
+                    Value::Float(float_rhs) => float_rhs == int_lhs as f64,
+                    _ => false,
+                },
+                Value::Float(float_lhs) => match rhs_value {
+                    Value::Integer(int_rhs) => float_lhs == int_rhs as f64,
+                    Value::Float(float_rhs) => float_lhs == float_rhs,
+                    _ => false,
+                },
+                Value::Boolean(bool_lhs) => match rhs_value {
+                    Value::Boolean(bool_rhs) => bool_lhs == bool_rhs,
+                    _ => false,
+                },
+                Value::VoidType => matches!(rhs_value, Value::VoidType),
+            };
+
+            return if op == TokenKind::EqualEqual {
+                Ok(Value::Boolean(is_equal))
+            } else {
+                Ok(Value::Boolean(!is_equal))
+            };
+        } else if is_relational {
+            // only numerical values are supported
+            if !is_numeric {
+                return Err(RuntimeError {
+                    kind: RuntimeErrorKind::UnsupportedBinaryOperation {
+                        op: op.as_operator_string(),
+                    },
+                    start: node.start,
+                    end: node.end,
+                });
+            }
+
+            let is_float =
+                matches!(lhs_value, Value::Float(_)) || matches!(rhs_value, Value::Float(_));
+            if is_float {
+                // convert both operands to float
+                let float_lhs = match lhs_value {
+                    Value::Integer(int) => int as f64,
+                    Value::Float(float) => float,
+                    _ => unreachable!(),
+                };
+
+                let float_rhs = match rhs_value {
+                    Value::Integer(int) => int as f64,
+                    Value::Float(float) => float,
+                    _ => unreachable!(),
+                };
+
+                return Ok(Value::Boolean(Self::compare_math_floats(
+                    float_lhs, float_rhs, op,
+                )));
+            }
+
+            let int_lhs = match lhs_value {
+                Value::Integer(int) => int,
+                _ => unreachable!(),
+            };
+
+            let int_rhs = match rhs_value {
+                Value::Integer(int) => int,
+                _ => unreachable!(),
+            };
+
+            return Ok(Value::Boolean(Self::compare_math_ints(
+                int_lhs, int_rhs, op,
+            )));
+        }
 
         if is_numeric {
+            let is_float =
+                matches!(lhs_value, Value::Float(_)) || matches!(rhs_value, Value::Float(_));
             if is_float {
                 // convert both operands to float
                 let float_lhs = match lhs_value {
@@ -393,6 +471,24 @@ impl Interpreter {
         op: TokenKind,
     ) -> Result<Value, RuntimeError> {
         let value = self.run_node(&expr)?;
+
+        if op == TokenKind::Bang {
+            match value {
+                Value::Boolean(b) => {
+                    return Ok(Value::Boolean(!b));
+                }
+                _ => {
+                    return Err(RuntimeError {
+                        kind: RuntimeErrorKind::UnsupportedUnaryOperation {
+                            op: op.as_operator_string(),
+                        },
+                        start: node.start,
+                        end: node.end,
+                    });
+                }
+            };
+        }
+
         let is_numeric = (matches!(value, Value::Float(_)) || matches!(value, Value::Integer(_)));
 
         if !is_numeric {
@@ -505,6 +601,26 @@ impl Interpreter {
             TokenKind::Minus => lhs - rhs,
             TokenKind::Star => lhs * rhs,
             TokenKind::Slash => lhs / rhs,
+            _ => unreachable!(),
+        }
+    }
+
+    fn compare_math_floats(lhs: f64, rhs: f64, op: TokenKind) -> bool {
+        match op {
+            TokenKind::LessThan => lhs < rhs,
+            TokenKind::LessEqual => lhs <= rhs,
+            TokenKind::MoreThan => lhs > rhs,
+            TokenKind::MoreEqual => lhs >= rhs,
+            _ => unreachable!(),
+        }
+    }
+
+    fn compare_math_ints(lhs: i32, rhs: i32, op: TokenKind) -> bool {
+        match op {
+            TokenKind::LessThan => lhs < rhs,
+            TokenKind::LessEqual => lhs <= rhs,
+            TokenKind::MoreThan => lhs > rhs,
+            TokenKind::MoreEqual => lhs >= rhs,
             _ => unreachable!(),
         }
     }

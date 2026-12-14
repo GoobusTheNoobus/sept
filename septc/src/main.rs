@@ -18,7 +18,7 @@ fn repl() -> Result<(), ()> {
     let mut interpreter = Interpreter::new();
 
     loop {
-        let input = rl.readline(">>> ");
+        let input = rl.readline("\x1b[90m>>>\x1b[0m ");
 
         match input {
             Ok(input) => {
