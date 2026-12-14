@@ -1,6 +1,10 @@
-use std::process::ExitCode;
+use std::{fs, process::ExitCode};
 
-use septc::{diagnostic::RED, diagnostic::RESET, interpreter::Interpreter};
+use septc::{
+    diagnostic::{RED, RESET},
+    evaluate,
+    interpreter::Interpreter,
+};
 
 fn repl() -> Result<(), ()> {
     println!("sept compiler interactive shell");
@@ -77,8 +81,41 @@ fn repl() -> Result<(), ()> {
 }
 
 fn main() -> ExitCode {
-    match repl() {
-        Ok(_) => ExitCode::SUCCESS,
-        Err(_) => ExitCode::FAILURE,
+    let args: Vec<String> = std::env::args().collect();
+
+    if args.len() == 1 {
+        match repl() {
+            Ok(_) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::FAILURE,
+        }
+    } else {
+        let filename = args[1].clone();
+        let source = match fs::read_to_string(&filename) {
+            Ok(source) => source,
+            Err(_) => {
+                septc::diagnostic::report_cli_error(&format!("cannot open file '{}'", filename));
+                return ExitCode::FAILURE;
+            }
+        };
+
+        match evaluate(&source, &filename, &mut Interpreter::new()) {
+            Ok(_) => ExitCode::SUCCESS,
+            Err(septc::EvaluationError::CompilationError(diagnostics)) => {
+                septc::diagnostic::report_compilation_error(&diagnostics, &source);
+                println!(
+                    "compiler message: {RED}{}{RESET}",
+                    septc::diagnostic::pick_random_ragebait_message(),
+                );
+                ExitCode::FAILURE
+            }
+            Err(septc::EvaluationError::RuntimeError(err)) => {
+                septc::diagnostic::report_runtime_error(&err, &source, "septcREPL");
+                println!(
+                    "compiler message: {RED}{}{RESET}",
+                    septc::diagnostic::pick_random_ragebait_message(),
+                );
+                ExitCode::FAILURE
+            }
+        }
     }
 }

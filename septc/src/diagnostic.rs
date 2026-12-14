@@ -26,6 +26,10 @@ impl Diagnostic {
     }
 }
 
+pub fn report_cli_error(message: &str) {
+    println!("{BOLD}{RED}error{RESET}: {BLUE}{message}{RESET}");
+}
+
 pub fn report_compilation_error(diagnostics: &[Diagnostic], source: &str) {
     for d in diagnostics {
         emit_diagnostic(&d.message, &d.filename, d.start, d.end, source);
