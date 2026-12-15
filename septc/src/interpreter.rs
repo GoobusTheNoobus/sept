@@ -254,6 +254,40 @@ impl Interpreter {
                 }
             }
 
+            ASTKind::WhileLoop { condition, block } => {
+                let mut value = self.run_node(condition)?;
+
+                if !matches!(value, Value::Boolean(_)) {
+                    Err(RuntimeError {
+                        kind: RuntimeErrorKind::UnsupportedType {
+                            name: value.typename(),
+                        },
+                        start: condition.start,
+                        end: condition.end,
+                    })
+                } else {
+                    while match value {
+                        Value::Boolean(b) => b,
+                        _ => unreachable!(),
+                    } {
+                        let execute = match value {
+                            Value::Boolean(b) => b,
+                            _ => unreachable!(),
+                        };
+
+                        if !execute {
+                            break;
+                        }
+
+                        self.run_node(block)?;
+
+                        value = self.run_node(condition)?;
+                    }
+
+                    return Ok(Value::VoidType);
+                }
+            }
+
             ASTKind::LogStatement { expr } => {
                 let value = self.run_node(expr)?;
                 if matches!(value, Value::VoidType) {

@@ -26,6 +26,10 @@ pub enum ASTKind {
         if_block: Box<ASTNode>,
         else_block: Option<Box<ASTNode>>,
     },
+    WhileLoop {
+        condition: Box<ASTNode>,
+        block: Box<ASTNode>,
+    },
     BinaryExpression {
         lhs: Box<ASTNode>,
         rhs: Box<ASTNode>,
@@ -120,6 +124,17 @@ impl ASTNode {
                     None => None,
                     Some(node) => Some(Box::new(node)),
                 },
+            },
+            start,
+            end,
+        }
+    }
+
+    pub fn while_loop(condition: ASTNode, block: ASTNode, start: usize, end: usize) -> Self {
+        Self {
+            kind: ASTKind::WhileLoop {
+                condition: Box::new(condition),
+                block: Box::new(block),
             },
             start,
             end,

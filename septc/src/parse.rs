@@ -18,6 +18,7 @@ pub enum TokenKind {
     KeywordLog,
     KeywordIf,
     KeywordElse,
+    KeywordWhile,
 
     Plus,
     Minus,
@@ -429,6 +430,8 @@ impl Lexer {
             kind = TokenKind::KeywordIf;
         } else if text == "else" {
             kind = TokenKind::KeywordElse;
+        } else if text == "while" {
+            kind = TokenKind::KeywordWhile;
         } else if text == "true" || text == "false" {
             kind = TokenKind::Boolean;
         }
@@ -605,6 +608,20 @@ impl Parser {
     /// parses a statement, falls back to parsing expression
     fn parse_statement(&mut self) -> ASTNode {
         match self.peek().kind {
+            TokenKind::KeywordWhile => {
+                let start = self.pos;
+
+                // consume 'while'
+                self.next();
+
+                let expr = self.parse_expr();
+                let block = self.parse_statement();
+
+                let end = self.pos;
+
+                ASTNode::while_loop(expr, block, start, end)
+            }
+
             TokenKind::KeywordIf => {
                 let start = self.pos;
                 // consume 'if'
