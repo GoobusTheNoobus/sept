@@ -1,3 +1,5 @@
+use std::io::{self, Write};
+
 use crate::{
     diagnostic::Diagnostic,
     interpreter::{Interpreter, RuntimeError, Value},
@@ -29,6 +31,8 @@ pub fn evaluate(
         Ok(value) => value,
         Err(err) => return Err(EvaluationError::RuntimeError(err)),
     };
+
+    io::stdout().flush().unwrap();
 
     return Ok(value);
 }

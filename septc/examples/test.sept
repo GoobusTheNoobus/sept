@@ -1,2 +1,1 @@
-con TEST = true || false;
-TEST = 4;
+log "Hello!";

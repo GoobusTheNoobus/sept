@@ -1,3 +1,5 @@
+// this module will be deprecated soon, due to this being a compiled language and not an interpreted one
+
 use std::collections::HashMap;
 
 use crate::{
@@ -5,8 +7,6 @@ use crate::{
     interpreter::Value::Boolean,
     parse::TokenKind,
 };
-
-// this module will be deprecated soon, due to this being a compiled language and not an interpreted one
 
 /// represents a runtime error enum, containing specific information
 pub enum RuntimeErrorKind {
@@ -16,6 +16,7 @@ pub enum RuntimeErrorKind {
     MutatingConstant { name: String },
     UnsupportedBinaryOperation { op: String },
     UnsupportedUnaryOperation { op: String },
+    UnloggableType { name: String },
 }
 
 /// contains the tagged enum alongside general info
@@ -53,6 +54,18 @@ impl std::fmt::Display for Value {
             Self::VoidType => {
                 write!(f, "")
             }
+        }
+    }
+}
+
+impl Value {
+    fn typename(&self) -> String {
+        match self {
+            Self::Integer(_) => "int".to_string(),
+            Self::Float(_) => "float".to_string(),
+            Self::Boolean(_) => "bool".to_string(),
+            Self::String(_) => "string".to_string(),
+            Self::VoidType => "void".to_string(),
         }
     }
 }
@@ -209,6 +222,21 @@ impl Interpreter {
             ASTKind::String { value } => Ok(Value::String(value.clone())),
             ASTKind::Boolean { value } => Ok(Value::Boolean(*value)),
             ASTKind::BinaryExpression { lhs, rhs, op } => self.run_binary(node, lhs, rhs, *op),
+            ASTKind::LogStatement { expr } => {
+                let value = self.run_node(expr)?;
+                if matches!(value, Value::VoidType) {
+                    Err(RuntimeError {
+                        kind: RuntimeErrorKind::UnloggableType {
+                            name: value.typename(),
+                        },
+                        start: expr.start,
+                        end: expr.end,
+                    })
+                } else {
+                    println!("{value}");
+                    Ok(Value::VoidType)
+                }
+            }
 
             ASTKind::UnaryExpression { expr, op } => self.run_unary(node, expr, *op),
 

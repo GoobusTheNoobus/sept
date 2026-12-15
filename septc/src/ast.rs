@@ -18,6 +18,9 @@ pub enum ASTKind {
     Identifier {
         name: String,
     },
+    LogStatement {
+        expr: Box<ASTNode>,
+    },
     BinaryExpression {
         lhs: Box<ASTNode>,
         rhs: Box<ASTNode>,
@@ -82,6 +85,16 @@ impl ASTNode {
     pub fn boolean(value: bool, start: usize, end: usize) -> Self {
         Self {
             kind: ASTKind::Boolean { value },
+            start,
+            end,
+        }
+    }
+
+    pub fn log(expr: ASTNode, start: usize, end: usize) -> Self {
+        Self {
+            kind: ASTKind::LogStatement {
+                expr: Box::new(expr),
+            },
             start,
             end,
         }

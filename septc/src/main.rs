@@ -32,6 +32,13 @@ fn repl() -> Result<(), ()> {
                     break;
                 }
 
+                let input = input.trim_end().to_owned();
+                let input = if !input.is_empty() && !input.ends_with(';') && !input.ends_with('}') {
+                    format!("{input};")
+                } else {
+                    input
+                };
+
                 let value = match septc::evaluate(&input, "septcREPL", &mut interpreter) {
                     Ok(value) => value,
                     Err(septc::EvaluationError::CompilationError(diagnostics)) => {

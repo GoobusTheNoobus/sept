@@ -15,6 +15,7 @@ pub enum TokenKind {
 
     KeywordVar,
     KeywordCon,
+    KeywordLog,
 
     Plus,
     Minus,
@@ -420,6 +421,8 @@ impl Lexer {
             kind = TokenKind::KeywordVar;
         } else if text == "con" {
             kind = TokenKind::KeywordCon;
+        } else if text == "log" {
+            kind = TokenKind::KeywordLog;
         } else if text == "true" || text == "false" {
             kind = TokenKind::Boolean;
         }
@@ -608,6 +611,18 @@ impl Parser {
     /// parses a statement, falls back to parsing expression
     fn parse_statement(&mut self) -> ASTNode {
         match self.peek().kind {
+            TokenKind::KeywordLog => {
+                let start = self.pos;
+
+                // consume 'log'
+                self.next();
+
+                let expr = self.parse_expr();
+                let end = self.pos;
+
+                ASTNode::log(expr, start, end)
+            }
+
             TokenKind::KeywordVar => {
                 let start = self.pos;
 
