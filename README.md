@@ -30,10 +30,15 @@ Running:
 ```
 
 ## How to use
-Right now, SeptC(ompiler) doesn't support compiling from a source file, only REPL
-is supported. Launching the executable will bring you there.
+* `septc` - brings you to an interactive REPL shell
+* `septc <code.sept>` - executes the code inside code.sept
 
 ## My ambitions
 I hope to make Sept self-hosted someday, with it compiling bytecode targetting a 
 Virtual Machine that I will implement in Rust. 
+
+## AI declaration
+All logic is hand written. However, the test suites are written by AI. They are 
+not part of the main compiler logic, everything you will be using in a release 
+build is human written.
 
