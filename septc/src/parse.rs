@@ -16,6 +16,8 @@ pub enum TokenKind {
     KeywordVar,
     KeywordCon,
     KeywordLog,
+    KeywordIf,
+    KeywordElse,
 
     Plus,
     Minus,
@@ -423,6 +425,10 @@ impl Lexer {
             kind = TokenKind::KeywordCon;
         } else if text == "log" {
             kind = TokenKind::KeywordLog;
+        } else if text == "if" {
+            kind = TokenKind::KeywordIf;
+        } else if text == "else" {
+            kind = TokenKind::KeywordElse;
         } else if text == "true" || text == "false" {
             kind = TokenKind::Boolean;
         }
@@ -586,18 +592,6 @@ impl Parser {
         while !self.end() {
             let stm = self.parse_statement();
 
-            // we don't require semicolons at the end of a block
-            if !matches!(stm.kind, ASTKind::Block { nodes: _ })
-                && self.expect(TokenKind::Semicolon).is_err()
-            {
-                self.diagnostics.push(Diagnostic::new(
-                    format!("expected ';', found {}", self.peek().repr()),
-                    &self.filename,
-                    self.peek().start,
-                    self.peek().end,
-                ));
-            }
-
             ast.nodes.push(stm);
         }
 
@@ -611,6 +605,27 @@ impl Parser {
     /// parses a statement, falls back to parsing expression
     fn parse_statement(&mut self) -> ASTNode {
         match self.peek().kind {
+            TokenKind::KeywordIf => {
+                let start = self.pos;
+                // consume 'if'
+                self.next();
+
+                let expr = self.parse_expr();
+                let block = self.parse_statement();
+
+                let mut else_block: Option<ASTNode> = None;
+
+                // else
+                if self.peek().kind == TokenKind::KeywordElse {
+                    self.next();
+                    else_block = Some(self.parse_statement());
+                }
+
+                let end = self.pos;
+
+                ASTNode::conditional(expr, block, else_block, start, end)
+            }
+
             TokenKind::KeywordLog => {
                 let start = self.pos;
 
@@ -619,6 +634,8 @@ impl Parser {
 
                 let expr = self.parse_expr();
                 let end = self.pos;
+
+                self.expect_semicolon();
 
                 ASTNode::log(expr, start, end)
             }
@@ -658,6 +675,8 @@ impl Parser {
                 let right = self.parse_expr();
                 let end = self.pos;
 
+                self.expect_semicolon();
+
                 ASTNode::var_declaration(left, right, false, start, end)
             }
 
@@ -696,6 +715,8 @@ impl Parser {
                 let right = self.parse_expr();
                 let end = self.pos;
 
+                self.expect_semicolon();
+
                 ASTNode::var_declaration(left, right, true, start, end)
             }
 
@@ -707,18 +728,6 @@ impl Parser {
 
                 while !self.end() && self.peek().kind != TokenKind::RightBrace {
                     let stm = self.parse_statement();
-
-                    // we don't require semicolons at the end of a block
-                    if !matches!(stm.kind, ASTKind::Block { nodes: _ })
-                        && self.expect(TokenKind::Semicolon).is_err()
-                    {
-                        self.diagnostics.push(Diagnostic::new(
-                            format!("expected ';', found {}", self.peek().repr()),
-                            &self.filename,
-                            self.peek().start,
-                            self.peek().end,
-                        ));
-                    }
 
                     match &mut block.kind {
                         ASTKind::Block { nodes } => {
@@ -741,7 +750,11 @@ impl Parser {
                 block
             }
 
-            _ => self.parse_expr(),
+            _ => {
+                let expr = self.parse_expr();
+                self.expect_semicolon();
+                expr
+            }
         }
     }
 
@@ -1011,6 +1024,21 @@ impl Parser {
                     end,
                 ));
                 ASTNode::error(start, end)
+            }
+        }
+    }
+
+    /// expect a semicolon
+    fn expect_semicolon(&mut self) -> () {
+        match self.expect(TokenKind::Semicolon) {
+            Ok(cool_unit_type) => cool_unit_type,
+            Err(token) => {
+                self.diagnostics.push(Diagnostic::new(
+                    format!("expected ';', found {}", token.repr()),
+                    &self.filename,
+                    token.start,
+                    token.end,
+                ));
             }
         }
     }

@@ -16,7 +16,7 @@ pub enum RuntimeErrorKind {
     MutatingConstant { name: String },
     UnsupportedBinaryOperation { op: String },
     UnsupportedUnaryOperation { op: String },
-    UnloggableType { name: String },
+    UnsupportedType { name: String },
 }
 
 /// contains the tagged enum alongside general info
@@ -222,11 +222,43 @@ impl Interpreter {
             ASTKind::String { value } => Ok(Value::String(value.clone())),
             ASTKind::Boolean { value } => Ok(Value::Boolean(*value)),
             ASTKind::BinaryExpression { lhs, rhs, op } => self.run_binary(node, lhs, rhs, *op),
+
+            ASTKind::Conditional {
+                condition,
+                if_block,
+                else_block,
+            } => {
+                let value = self.run_node(condition)?;
+
+                if !matches!(value, Value::Boolean(_)) {
+                    Err(RuntimeError {
+                        kind: RuntimeErrorKind::UnsupportedType {
+                            name: value.typename(),
+                        },
+                        start: condition.start,
+                        end: condition.end,
+                    })
+                } else {
+                    let execute = match value {
+                        Value::Boolean(b) => b,
+                        _ => unreachable!(),
+                    };
+
+                    if execute {
+                        self.run_node(if_block)?;
+                    } else if let Some(block) = else_block {
+                        self.run_node(block)?;
+                    }
+
+                    Ok(Value::VoidType)
+                }
+            }
+
             ASTKind::LogStatement { expr } => {
                 let value = self.run_node(expr)?;
                 if matches!(value, Value::VoidType) {
                     Err(RuntimeError {
-                        kind: RuntimeErrorKind::UnloggableType {
+                        kind: RuntimeErrorKind::UnsupportedType {
                             name: value.typename(),
                         },
                         start: expr.start,

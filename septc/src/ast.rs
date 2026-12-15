@@ -21,6 +21,11 @@ pub enum ASTKind {
     LogStatement {
         expr: Box<ASTNode>,
     },
+    Conditional {
+        condition: Box<ASTNode>,
+        if_block: Box<ASTNode>,
+        else_block: Option<Box<ASTNode>>,
+    },
     BinaryExpression {
         lhs: Box<ASTNode>,
         rhs: Box<ASTNode>,
@@ -94,6 +99,27 @@ impl ASTNode {
         Self {
             kind: ASTKind::LogStatement {
                 expr: Box::new(expr),
+            },
+            start,
+            end,
+        }
+    }
+
+    pub fn conditional(
+        condition: ASTNode,
+        if_block: ASTNode,
+        else_block: Option<ASTNode>,
+        start: usize,
+        end: usize,
+    ) -> Self {
+        Self {
+            kind: ASTKind::Conditional {
+                condition: Box::new(condition),
+                if_block: Box::new(if_block),
+                else_block: match else_block {
+                    None => None,
+                    Some(node) => Some(Box::new(node)),
+                },
             },
             start,
             end,

@@ -55,8 +55,8 @@ pub fn report_runtime_error(err: &RuntimeError, source: &str, filename: &str) {
         RuntimeErrorKind::UnsupportedUnaryOperation { op } => {
             format!("unsuppored unary operation '{op}' of given operand")
         }
-        RuntimeErrorKind::UnloggableType { name } => {
-            format!("cannot log operand of type '{name}'")
+        RuntimeErrorKind::UnsupportedType { name } => {
+            format!("type '{name}' is not supported here")
         }
     };
 
