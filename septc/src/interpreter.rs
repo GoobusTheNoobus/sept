@@ -719,3 +719,120 @@ impl Interpreter {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parse::Parser;
+
+    fn run_ok(src: &str) -> Value {
+        let mut parser = Parser::new(src, "test.lang");
+        let program = parser.parse().unwrap_or_else(|_| panic!());
+        let mut interp = Interpreter::new();
+        interp.run(&program).unwrap_or_else(|_| {
+            panic!("expected runtime success, got error");
+        })
+    }
+
+    fn run_err(src: &str) -> RuntimeErrorKind {
+        let mut parser = Parser::new(src, "test.lang");
+        let program = parser.parse().unwrap_or_else(|_| panic!());
+        let mut interp = Interpreter::new();
+        interp.run(&program).unwrap_err().kind
+    }
+
+    #[test]
+    fn builtin_constant_and_arithmetic() {
+        assert_eq!(run_ok("__COOL_NUMBER;"), Value::Integer(67));
+        assert_eq!(run_ok("2 + 3 * 4;"), Value::Integer(14));
+        assert_eq!(run_ok("5 / 2.0;"), Value::Float(2.5));
+        assert_eq!(run_ok("-10;"), Value::Integer(-10));
+        assert_eq!(run_ok("!false;"), Value::Boolean(true));
+    }
+
+    #[test]
+    fn string_concat_and_mixed_equality() {
+        assert_eq!(
+            run_ok(r#""count: " + 5;"#),
+            Value::String("count: 5".to_string())
+        );
+        assert_eq!(run_ok("1 == 1.0;"), Value::Boolean(true));
+        assert_eq!(run_ok("1 != 2;"), Value::Boolean(true));
+        assert_eq!(run_ok(r#""a" == "a";"#), Value::Boolean(true));
+    }
+
+    #[test]
+    fn short_circuit_logical_operators() {
+        // right side references an undefined variable, so short-circuiting must skip evaluating it
+        assert_eq!(run_ok("false && nonexistent;"), Value::Boolean(false));
+        assert_eq!(run_ok("true || nonexistent;"), Value::Boolean(true));
+    }
+
+    #[test]
+    fn variables_constants_and_block_scoping() {
+        let src = r#"
+            var x = 10;
+            con y = 20;
+            {
+                var x = 99;
+                x = 100;
+            }
+            x = x + y;
+            x;
+        "#;
+        assert_eq!(run_ok(src), Value::Integer(30));
+    }
+
+    #[test]
+    fn conditionals_and_log_statement() {
+        let src = r#"
+            var result = 0;
+            if 10 > 5 {
+                log "greater";
+                result = 1;
+            } else {
+                result = 2;
+            }
+            result;
+        "#;
+        assert_eq!(run_ok(src), Value::Integer(1));
+    }
+
+    #[test]
+    fn runtime_errors_are_reported() {
+        assert!(matches!(
+            run_err("1 / 0;"),
+            RuntimeErrorKind::DivisionByZero
+        ));
+
+        assert!(matches!(
+            run_err("missing_var;"),
+            RuntimeErrorKind::UnknownName { ref name } if name == "missing_var"
+        ));
+
+        assert!(matches!(
+            run_err("var a = 1; var a = 2;"),
+            RuntimeErrorKind::AlreadyDefinedName { ref name } if name == "a"
+        ));
+
+        assert!(matches!(
+            run_err("con c = 1; c = 2;"),
+            RuntimeErrorKind::MutatingConstant { ref name } if name == "c"
+        ));
+
+        assert!(matches!(
+            run_err(r#"if 123 { log "bad"; }"#),
+            RuntimeErrorKind::UnsupportedType { ref name } if name == "int"
+        ));
+
+        assert!(matches!(
+            run_err(r#""hi" - "there";"#),
+            RuntimeErrorKind::UnsupportedBinaryOperation { ref op } if op == "-"
+        ));
+
+        assert!(matches!(
+            run_err(r#"!"not_bool";"#),
+            RuntimeErrorKind::UnsupportedUnaryOperation { ref op } if op == "!"
+        ));
+    }
+}

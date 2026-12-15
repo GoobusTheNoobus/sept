@@ -1093,3 +1093,180 @@ impl Parser {
         Err(self.peek())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lex_ok(src: &str) -> Vec<Token> {
+        let mut lexer = Lexer::new(src, "test.lang");
+        lexer.lex().unwrap_or_else(|_| {
+            panic!("expected lex success, got diagnostics");
+        })
+    }
+
+    fn lex_err(src: &str) -> Vec<Diagnostic> {
+        let mut lexer = Lexer::new(src, "test.lang");
+        lexer.lex().unwrap_err()
+    }
+
+    fn parse_ok(src: &str) -> ASTProgram {
+        let mut parser = Parser::new(src, "test.lang");
+        parser.parse().unwrap_or_else(|_| {
+            panic!("expected parse success, got diagnostics");
+        })
+    }
+
+    fn parse_err(src: &str) -> Vec<Diagnostic> {
+        let mut parser = Parser::new(src, "test.lang");
+        parser.parse().unwrap_err()
+    }
+
+    #[test]
+    fn lex_empty_input_produces_eof() {
+        let tokens = lex_ok("   \n\t  ");
+        assert_eq!(tokens.len(), 1);
+        assert_eq!(tokens[0].kind, TokenKind::EndOfFile);
+        assert_eq!(tokens[0].repr(), "EOF");
+    }
+
+    #[test]
+    fn lex_keywords_booleans_and_identifiers() {
+        let tokens = lex_ok("var con log if else true false foo _bar1");
+        let kinds: Vec<TokenKind> = tokens.into_iter().map(|t| t.kind).collect();
+
+        assert_eq!(
+            kinds,
+            vec![
+                TokenKind::KeywordVar,
+                TokenKind::KeywordCon,
+                TokenKind::KeywordLog,
+                TokenKind::KeywordIf,
+                TokenKind::KeywordElse,
+                TokenKind::Boolean,
+                TokenKind::Boolean,
+                TokenKind::Identifier,
+                TokenKind::Identifier,
+                TokenKind::EndOfFile,
+            ]
+        );
+    }
+
+    #[test]
+    fn lex_numbers_and_operators() {
+        let tokens = lex_ok("42 3.14 + - * / = == ! != < <= > >= && || !");
+        let kinds: Vec<TokenKind> = tokens.into_iter().map(|t| t.kind).collect();
+
+        assert_eq!(
+            kinds,
+            vec![
+                TokenKind::Integer,
+                TokenKind::Float,
+                TokenKind::Plus,
+                TokenKind::Minus,
+                TokenKind::Star,
+                TokenKind::Slash,
+                TokenKind::Equal,
+                TokenKind::EqualEqual,
+                TokenKind::Bang,
+                TokenKind::BangEqual,
+                TokenKind::LessThan,
+                TokenKind::LessEqual,
+                TokenKind::MoreThan,
+                TokenKind::MoreEqual,
+                TokenKind::AndAnd,
+                TokenKind::OrOr,
+                TokenKind::Bang,
+                TokenKind::EndOfFile,
+            ]
+        );
+    }
+
+    #[test]
+    fn lex_strings_and_escapes() {
+        let tokens = lex_ok(r#""hello\nworld\t\"quote\"\\""#);
+        assert_eq!(tokens.len(), 2);
+        assert_eq!(tokens[0].kind, TokenKind::String);
+        assert_eq!(tokens[0].text, "hello\nworld\t\"quote\"\\");
+        assert_eq!(tokens[0].repr(), r#""hello\nworld\t\"quote\"\\""#);
+    }
+
+    #[test]
+    fn lex_skips_line_comments() {
+        let tokens = lex_ok("var x = 1; // comment with var y = 2;\nlog x;");
+        let kinds: Vec<TokenKind> = tokens.into_iter().map(|t| t.kind).collect();
+
+        assert_eq!(
+            kinds,
+            vec![
+                TokenKind::KeywordVar,
+                TokenKind::Identifier,
+                TokenKind::Equal,
+                TokenKind::Integer,
+                TokenKind::Semicolon,
+                TokenKind::KeywordLog,
+                TokenKind::Identifier,
+                TokenKind::Semicolon,
+                TokenKind::EndOfFile,
+            ]
+        );
+    }
+
+    #[test]
+    fn lex_errors_on_unexpected_char_and_unterminated_string() {
+        let diags = lex_err("@");
+        assert!(!diags.is_empty());
+
+        let str_diags = lex_err(r#""unterminated"#);
+        assert!(!str_diags.is_empty());
+
+        let dot_diags = lex_err("1.2.3");
+        assert!(!dot_diags.is_empty());
+    }
+
+    #[test]
+    fn token_operator_strings_match_expected() {
+        assert_eq!(TokenKind::AndAnd.as_operator_string(), "&&");
+        assert_eq!(TokenKind::OrOr.as_operator_string(), "||");
+        assert_eq!(TokenKind::Bang.as_operator_string(), "!");
+        assert_eq!(TokenKind::EqualEqual.as_operator_string(), "==");
+        assert_eq!(TokenKind::BangEqual.as_operator_string(), "!=");
+        assert_eq!(TokenKind::LessEqual.as_operator_string(), "<=");
+        assert_eq!(TokenKind::LessThan.as_operator_string(), "<");
+        assert_eq!(TokenKind::MoreEqual.as_operator_string(), ">=");
+        assert_eq!(TokenKind::MoreThan.as_operator_string(), ">");
+    }
+
+    #[test]
+    fn parse_declarations_conditionals_and_blocks() {
+        let src = r#"
+            var a = 10;
+            con b = 20;
+            if a < b {
+                log a + b;
+            } else {
+                log b;
+            }
+        "#;
+        let program = parse_ok(src);
+        assert_eq!(program.nodes.len(), 3);
+    }
+
+    #[test]
+    fn parse_precedence_and_grouping() {
+        let program = parse_ok("(1 + 2) * 3 == 9 && !false || true;");
+        assert_eq!(program.nodes.len(), 1);
+    }
+
+    #[test]
+    fn parse_errors_on_missing_semicolon_and_bad_assignment_lhs() {
+        let missing_semi = parse_err("var x = 5");
+        assert!(!missing_semi.is_empty());
+
+        let bad_lhs = parse_err("1 = 2;");
+        assert!(!bad_lhs.is_empty());
+
+        let bad_var_lhs = parse_err("var 123 = 1;");
+        assert!(!bad_var_lhs.is_empty());
+    }
+}
