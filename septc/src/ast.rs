@@ -1,7 +1,7 @@
-use crate::parse::TokenKind;
+use crate::{parse::TokenKind, sema::Type};
 
 /// tagged enum containing the kind of an AST node and its data.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum ASTKind {
     Integer {
         value: i32,
@@ -17,6 +17,7 @@ pub enum ASTKind {
     },
     Identifier {
         name: String,
+        symbol_idx: Option<usize>,
     },
     LogStatement {
         expr: Box<ASTNode>,
@@ -55,57 +56,69 @@ pub enum ASTKind {
 }
 
 /// contains the tagged enum of ASTKind and location & shared info
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ASTNode {
     pub kind: ASTKind,
     pub start: usize,
     pub end: usize,
+    pub node_id: usize,
+    pub resolved_type: Type,
 }
 
 // each constructor is meant for one ASTKind
 
 impl ASTNode {
-    pub fn int(value: i32, start: usize, end: usize) -> Self {
+    pub fn int(value: i32, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::Integer { value },
             start,
             end,
+            node_id,
+            resolved_type: Type::Nope,
         }
     }
 
-    pub fn float(value: f64, start: usize, end: usize) -> Self {
+    pub fn float(value: f64, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::Float { value },
             start,
             end,
+            node_id,
+            resolved_type: Type::Nope,
         }
     }
 
-    pub fn string(value: &str, start: usize, end: usize) -> Self {
+    pub fn string(value: &str, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::String {
                 value: value.to_string(),
             },
             start,
             end,
+            node_id,
+            resolved_type: Type::Nope,
         }
     }
 
-    pub fn boolean(value: bool, start: usize, end: usize) -> Self {
+    pub fn boolean(value: bool, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::Boolean { value },
             start,
             end,
+            node_id,
+            resolved_type: Type::Nope,
         }
     }
 
-    pub fn log(expr: ASTNode, start: usize, end: usize) -> Self {
+    pub fn log(expr: ASTNode, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::LogStatement {
                 expr: Box::new(expr),
             },
             start,
             end,
+            node_id,
+            resolved_type: Type::Nope,
         }
     }
 
@@ -115,6 +128,7 @@ impl ASTNode {
         else_block: Option<ASTNode>,
         start: usize,
         end: usize,
+        node_id: usize,
     ) -> Self {
         Self {
             kind: ASTKind::Conditional {
@@ -127,10 +141,18 @@ impl ASTNode {
             },
             start,
             end,
+            node_id,
+            resolved_type: Type::Nope,
         }
     }
 
-    pub fn while_loop(condition: ASTNode, block: ASTNode, start: usize, end: usize) -> Self {
+    pub fn while_loop(
+        condition: ASTNode,
+        block: ASTNode,
+        start: usize,
+        end: usize,
+        node_id: usize,
+    ) -> Self {
         Self {
             kind: ASTKind::WhileLoop {
                 condition: Box::new(condition),
@@ -138,10 +160,19 @@ impl ASTNode {
             },
             start,
             end,
+            node_id,
+            resolved_type: Type::Nope,
         }
     }
 
-    pub fn binary(lhs: ASTNode, rhs: ASTNode, op: TokenKind, start: usize, end: usize) -> Self {
+    pub fn binary(
+        lhs: ASTNode,
+        rhs: ASTNode,
+        op: TokenKind,
+        start: usize,
+        end: usize,
+        node_id: usize,
+    ) -> Self {
         Self {
             kind: ASTKind::BinaryExpression {
                 lhs: Box::new(lhs),
@@ -150,10 +181,12 @@ impl ASTNode {
             },
             start,
             end,
+            node_id,
+            resolved_type: Type::Nope,
         }
     }
 
-    pub fn unary(expr: ASTNode, op: TokenKind, start: usize, end: usize) -> Self {
+    pub fn unary(expr: ASTNode, op: TokenKind, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::UnaryExpression {
                 expr: Box::new(expr),
@@ -161,24 +194,31 @@ impl ASTNode {
             },
             start,
             end,
+            node_id,
+            resolved_type: Type::Nope,
         }
     }
 
-    pub fn identifier(name: &str, start: usize, end: usize) -> Self {
+    pub fn identifier(name: &str, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::Identifier {
                 name: name.to_string(),
+                symbol_idx: None,
             },
             start,
             end,
+            node_id,
+            resolved_type: Type::Nope,
         }
     }
 
-    pub fn block(start: usize, end: usize) -> Self {
+    pub fn block(start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::Block { nodes: Vec::new() },
             start,
             end,
+            node_id,
+            resolved_type: Type::Nope,
         }
     }
 
@@ -188,6 +228,7 @@ impl ASTNode {
         constant: bool,
         start: usize,
         end: usize,
+        node_id: usize,
     ) -> Self {
         Self {
             kind: ASTKind::VarDeclarationStatement {
@@ -197,10 +238,18 @@ impl ASTNode {
             },
             start,
             end,
+            node_id,
+            resolved_type: Type::Nope,
         }
     }
 
-    pub fn var_assignment(var: ASTNode, expr: ASTNode, start: usize, end: usize) -> Self {
+    pub fn var_assignment(
+        var: ASTNode,
+        expr: ASTNode,
+        start: usize,
+        end: usize,
+        node_id: usize,
+    ) -> Self {
         Self {
             kind: ASTKind::VarAssignmentExpression {
                 var: Box::new(var),
@@ -208,31 +257,37 @@ impl ASTNode {
             },
             start,
             end,
+            node_id,
+            resolved_type: Type::Nope,
         }
     }
 
-    pub fn error(start: usize, end: usize) -> Self {
+    pub fn error(start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::Error,
             start,
             end,
+            node_id,
+            resolved_type: Type::Nope,
         }
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Default)]
 pub struct ASTProgram {
     pub nodes: Vec<ASTNode>,
     pub filename: String,
     pub source: String,
+    current_node_id: usize,
 }
 
 impl ASTProgram {
     pub fn new(filename: &str, source: &str) -> Self {
-        ASTProgram {
+        Self {
             nodes: Vec::new(),
             filename: filename.to_string(),
             source: source.to_string(),
+            current_node_id: 0,
         }
     }
 }

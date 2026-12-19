@@ -4,6 +4,7 @@ use crate::interpreter::{RuntimeError, RuntimeErrorKind};
 
 pub const RED: &str = "\x1b[31m";
 pub const BLUE: &str = "\x1b[34m";
+pub const LIGHT_GRAY: &str = "\x1b[37m";
 pub const GRAY: &str = "\x1b[90m";
 pub const RESET: &str = "\x1b[0m";
 pub const BOLD: &str = "\x1b[1m";
@@ -71,7 +72,7 @@ fn emit_diagnostic(message: &str, filename: &str, start: usize, end: usize, sour
     );
     let (end_row, _) = get_location(source, clamped_end.saturating_sub(1));
 
-    println!("{BOLD}{RED}error{RESET}: {BLUE}{message}{RESET}");
+    println!("{BOLD}{RED}error{RESET}: {LIGHT_GRAY}{message}{RESET}");
     println!("... at [ {BOLD}{filename}:{start_row}:{start_col}{RESET} ]\n");
 
     let total_lines = source.split('\n').count();

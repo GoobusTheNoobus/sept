@@ -10,6 +10,7 @@ pub mod ast;
 pub mod diagnostic;
 pub mod interpreter;
 pub mod parse;
+pub mod sema;
 
 pub enum EvaluationError {
     CompilationError(Vec<Diagnostic>),

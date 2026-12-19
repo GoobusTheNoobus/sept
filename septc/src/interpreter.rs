@@ -306,7 +306,10 @@ impl Interpreter {
 
             ASTKind::UnaryExpression { expr, op } => self.run_unary(node, expr, *op),
 
-            ASTKind::Identifier { name } => self.run_identifier(node, name),
+            ASTKind::Identifier {
+                name,
+                symbol_idx: _,
+            } => self.run_identifier(node, name),
 
             ASTKind::VarDeclarationStatement {
                 var,
@@ -645,7 +648,10 @@ impl Interpreter {
         constant: bool,
     ) -> Result<Value, RuntimeError> {
         let name = match &var.kind {
-            ASTKind::Identifier { name } => name,
+            ASTKind::Identifier {
+                name,
+                symbol_idx: _,
+            } => name,
             _ => unreachable!(),
         };
 
@@ -677,7 +683,10 @@ impl Interpreter {
         expr: &ASTNode,
     ) -> Result<Value, RuntimeError> {
         let name = match &var.kind {
-            ASTKind::Identifier { name } => name,
+            ASTKind::Identifier {
+                name,
+                symbol_idx: _,
+            } => name,
             _ => unreachable!(),
         };
 

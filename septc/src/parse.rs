@@ -153,7 +153,7 @@ impl Lexer {
             self.next();
         }
 
-        if self.diagnostics.len() > 0 {
+        if !self.diagnostics.is_empty() {
             return Err(std::mem::take(&mut self.diagnostics));
         }
 
@@ -187,7 +187,7 @@ impl Lexer {
 
         if dots > 1 {
             self.diagnostics.push(Diagnostic::new(
-                format!("too many dots in string literal"),
+                "too many dots in string literal".to_string(),
                 &self.filename,
                 start,
                 end,
@@ -469,7 +469,7 @@ impl Lexer {
                         '\n' => {
                             // unterminated string literal
                             self.diagnostics.push(Diagnostic::new(
-                                format!("unterminated string literal"),
+                                "unterminated string literal".to_string(),
                                 &self.filename,
                                 self.pos,
                                 self.pos,
@@ -478,7 +478,7 @@ impl Lexer {
                         }
                         c => {
                             self.diagnostics.push(Diagnostic::new(
-                                format!("unknown escape sequence"),
+                                "unknown escape sequence".to_string(),
                                 &self.filename,
                                 self.pos,
                                 self.pos + 1,
@@ -498,7 +498,7 @@ impl Lexer {
             self.next();
         } else {
             self.diagnostics.push(Diagnostic::new(
-                format!("unterminated string literal"),
+                "unterminated string literal".to_string(),
                 &self.filename,
                 self.pos,
                 self.pos,
@@ -514,7 +514,7 @@ impl Lexer {
     }
 
     /// skips a single line comment //
-    fn skip_commment(&mut self) -> () {
+    fn skip_commment(&mut self) {
         while !self.end() && self.peek() != '\n' {
             self.next();
         }
@@ -545,7 +545,7 @@ impl Lexer {
 
     /// advances multiple spots
     #[allow(dead_code)]
-    fn next_multiple(&mut self, offset: usize) -> () {
+    fn next_multiple(&mut self, offset: usize) {
         self.pos += offset;
     }
 }
@@ -558,31 +558,31 @@ pub struct Parser {
 
     diagnostics: Vec<Diagnostic>,
     filename: String,
+
+    current_node_id: usize,
 }
 
 impl Parser {
     pub fn new(source: &str, filename: &str) -> Self {
         let mut lexer = Lexer::new(source, filename);
         match lexer.lex() {
-            Ok(tokens) => {
-                return Self {
-                    source: source.to_string(),
-                    tokens,
-                    pos: 0,
-                    diagnostics: Vec::new(),
-                    filename: String::from(filename),
-                };
-            }
-            Err(diagnostics) => {
-                return Self {
-                    source: source.to_string(),
-                    tokens: Vec::new(),
-                    pos: 0,
-                    diagnostics,
-                    filename: String::from(filename),
-                };
-            }
-        };
+            Ok(tokens) => Self {
+                source: source.to_string(),
+                tokens,
+                pos: 0,
+                diagnostics: Vec::new(),
+                filename: String::from(filename),
+                current_node_id: 0,
+            },
+            Err(diagnostics) => Self {
+                source: source.to_string(),
+                tokens: Vec::new(),
+                pos: 0,
+                diagnostics,
+                filename: String::from(filename),
+                current_node_id: 67,
+            },
+        }
     }
 
     pub fn parse(&mut self) -> Result<ASTProgram, Vec<Diagnostic>> {
@@ -619,7 +619,7 @@ impl Parser {
 
                 let end = self.pos;
 
-                ASTNode::while_loop(expr, block, start, end)
+                ASTNode::while_loop(expr, block, start, end, self.next_id())
             }
 
             TokenKind::KeywordIf => {
@@ -640,7 +640,7 @@ impl Parser {
 
                 let end = self.pos;
 
-                ASTNode::conditional(expr, block, else_block, start, end)
+                ASTNode::conditional(expr, block, else_block, start, end, self.next_id())
             }
 
             TokenKind::KeywordLog => {
@@ -654,7 +654,7 @@ impl Parser {
 
                 self.expect_semicolon();
 
-                ASTNode::log(expr, start, end)
+                ASTNode::log(expr, start, end, self.next_id())
             }
 
             TokenKind::KeywordVar => {
@@ -666,10 +666,13 @@ impl Parser {
                 let left = self.parse_expr_no_assignment();
 
                 match &left.kind {
-                    ASTKind::Identifier { name: _ } => {}
+                    ASTKind::Identifier {
+                        name: _,
+                        symbol_idx: _,
+                    } => {}
                     _ => {
                         self.diagnostics.push(Diagnostic::new(
-                            format!("invalid left-hand-side of assignment"),
+                            "invalid left-hand-side of assignment".to_string(),
                             &self.filename,
                             left.start,
                             left.end,
@@ -677,16 +680,13 @@ impl Parser {
                     }
                 }
 
-                match self.expect(TokenKind::Equal) {
-                    Err(token) => {
-                        self.diagnostics.push(Diagnostic::new(
-                            format!("expected '=', found {}", token.repr()),
-                            &self.filename,
-                            self.pos,
-                            self.pos + 1,
-                        ));
-                    }
-                    Ok(_) => {}
+                if let Err(token) = self.expect(TokenKind::Equal) {
+                    self.diagnostics.push(Diagnostic::new(
+                        format!("expected '=', found {}", token.repr()),
+                        &self.filename,
+                        self.pos,
+                        self.pos + 1,
+                    ));
                 }
 
                 let right = self.parse_expr();
@@ -694,7 +694,7 @@ impl Parser {
 
                 self.expect_semicolon();
 
-                ASTNode::var_declaration(left, right, false, start, end)
+                ASTNode::var_declaration(left, right, false, start, end, self.next_id())
             }
 
             TokenKind::KeywordCon => {
@@ -706,10 +706,13 @@ impl Parser {
                 let left = self.parse_expr_no_assignment();
 
                 match &left.kind {
-                    ASTKind::Identifier { name: _ } => {}
+                    ASTKind::Identifier {
+                        name: _,
+                        symbol_idx: _,
+                    } => {}
                     _ => {
                         self.diagnostics.push(Diagnostic::new(
-                            format!("invalid left-hand-side of assignment"),
+                            "invalid left-hand-side of assignment".to_string(),
                             &self.filename,
                             left.start,
                             left.end,
@@ -734,12 +737,12 @@ impl Parser {
 
                 self.expect_semicolon();
 
-                ASTNode::var_declaration(left, right, true, start, end)
+                ASTNode::var_declaration(left, right, true, start, end, self.next_id())
             }
 
             TokenKind::LeftBrace => {
                 // we don't know the end yet
-                let mut block = ASTNode::block(self.pos, 0);
+                let mut block = ASTNode::block(self.pos, 0, self.next_id());
 
                 self.next();
 
@@ -795,10 +798,13 @@ impl Parser {
             self.next();
 
             match lhs.kind {
-                ASTKind::Identifier { name: _ } => {}
+                ASTKind::Identifier {
+                    name: _,
+                    symbol_idx: _,
+                } => {}
                 _ => {
                     self.diagnostics.push(Diagnostic::new(
-                        format!("invalid left-hand-side of assignment"),
+                        "invalid left-hand-side of assignment".to_string(),
                         &self.filename,
                         lhs.start,
                         lhs.end,
@@ -810,7 +816,7 @@ impl Parser {
             let start = lhs.start;
             let end = rhs.end;
 
-            return ASTNode::var_assignment(lhs, rhs, start, end);
+            ASTNode::var_assignment(lhs, rhs, start, end, self.next_id())
         } else {
             lhs
         }
@@ -827,7 +833,7 @@ impl Parser {
             let rhs = self.parse_logical_and();
             let end = rhs.end;
 
-            lhs = ASTNode::binary(lhs, rhs, op, start, end);
+            lhs = ASTNode::binary(lhs, rhs, op, start, end, self.next_id());
         }
 
         lhs
@@ -844,7 +850,7 @@ impl Parser {
             let rhs = self.parse_equality();
             let end = rhs.end;
 
-            lhs = ASTNode::binary(lhs, rhs, op, start, end);
+            lhs = ASTNode::binary(lhs, rhs, op, start, end, self.next_id());
         }
 
         lhs
@@ -864,7 +870,7 @@ impl Parser {
             let rhs = self.parse_relational();
             let end = rhs.end;
 
-            lhs = ASTNode::binary(lhs, rhs, op, start, end);
+            lhs = ASTNode::binary(lhs, rhs, op, start, end, self.next_id());
         }
 
         lhs
@@ -886,7 +892,7 @@ impl Parser {
             let rhs = self.parse_add();
             let end = rhs.end;
 
-            lhs = ASTNode::binary(lhs, rhs, op, start, end);
+            lhs = ASTNode::binary(lhs, rhs, op, start, end, self.next_id());
         }
 
         lhs
@@ -905,7 +911,7 @@ impl Parser {
             let rhs = self.parse_multi();
             let end = rhs.end;
 
-            lhs = ASTNode::binary(lhs, rhs, op, start, end);
+            lhs = ASTNode::binary(lhs, rhs, op, start, end, self.next_id());
         }
 
         lhs
@@ -924,7 +930,7 @@ impl Parser {
             let rhs = self.parse_unary();
             let end = rhs.end;
 
-            lhs = ASTNode::binary(lhs, rhs, op, start, end);
+            lhs = ASTNode::binary(lhs, rhs, op, start, end, self.next_id());
         }
 
         lhs
@@ -943,7 +949,7 @@ impl Parser {
             let expr = self.parse_unary();
             let end = expr.end;
 
-            ASTNode::unary(expr, op, start, end)
+            ASTNode::unary(expr, op, start, end, self.next_id())
         } else {
             self.parse_primary()
         }
@@ -970,6 +976,7 @@ impl Parser {
                 },
                 start,
                 end,
+                self.next_id(),
             ),
 
             TokenKind::Float => ASTNode::float(
@@ -987,9 +994,10 @@ impl Parser {
                 },
                 start,
                 end,
+                self.next_id(),
             ),
 
-            TokenKind::String => ASTNode::string(&self.next().text, start, end),
+            TokenKind::String => ASTNode::string(&self.next().text, start, end, self.next_id()),
 
             TokenKind::Boolean => ASTNode::boolean(
                 match self.next().text.parse::<bool>() {
@@ -1006,9 +1014,12 @@ impl Parser {
                 },
                 start,
                 end,
+                self.next_id(),
             ),
 
-            TokenKind::Identifier => ASTNode::identifier(&self.next().text, start, end),
+            TokenKind::Identifier => {
+                ASTNode::identifier(&self.next().text, start, end, self.next_id())
+            }
 
             TokenKind::LeftParenth => {
                 self.next();
@@ -1040,7 +1051,7 @@ impl Parser {
                     start,
                     end,
                 ));
-                ASTNode::error(start, end)
+                ASTNode::error(start, end, self.next_id())
             }
         }
     }
@@ -1058,6 +1069,14 @@ impl Parser {
                 ));
             }
         }
+    }
+
+    /// makes sure each node gets a unique node id, which allows for
+    /// references to that node to use the id, without Rust forcing you to
+    /// define limetimes
+    fn next_id(&mut self) -> usize {
+        self.current_node_id += 1;
+        self.current_node_id - 1
     }
 
     /// detects if the cursor is at the end of the list of tokens
