@@ -34,4 +34,4 @@ jobs:
           bin: septc
           target: ${{ matrix.target }}
           token: ${{ secrets.GITHUB_TOKEN }}
-          manifest-path: sept/septc/Cargo.toml
+          manifest-path: septc/Cargo.toml
