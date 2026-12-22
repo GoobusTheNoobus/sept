@@ -1,7 +1,11 @@
 # sept
 
-Sept is a WIP programming language. Solved my programming language crisis!
-It is VERY early in development. Do not expect it to resemble anything like a language!
+*A programming language built from the ground up, without the use of any
+AI-generated code.*
+
+Sept (meaning 'seven' in French) is a hobby programming language written
+in Rust. It is heavily work in progress - syntax, design choices, and
+compilation are subject to changes.
 
 ## What is it
 
@@ -13,6 +17,16 @@ not having the best success - at least I tried 😅
 ## What it isn't
 
 A production ready programming language that is safe for big codebases.
+
+## Examples
+
+```sept
+var x = 10;
+con y = 20;
+
+x = x + y;
+log x;
+```
 
 ## How to run
 
@@ -47,11 +61,10 @@ Running:
 I hope to make Sept self-hosted someday, with it compiling bytecode targeting a
 Virtual Machine that I will implement in Rust.
 
-## AI declaration
+## Testing
 
-All logic is hand written. However, the test suites are written by AI. They are
-not part of the main compiler logic, everything you will be using in a release
-build is human written.
+Previously, all test suites were written by AI. However, I removed them and
+intend to write them by hand, just like the rest of the project.
 
 ## License
 

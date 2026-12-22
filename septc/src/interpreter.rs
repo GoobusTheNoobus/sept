@@ -4,7 +4,6 @@ use std::collections::HashMap;
 
 use crate::{
     ast::{ASTKind, ASTNode, ASTProgram},
-    interpreter::Value::Boolean,
     parse::TokenKind,
 };
 
@@ -77,6 +76,7 @@ pub struct Symbol {
 }
 
 /// represents one "block" of variables.
+#[derive(Default)]
 pub struct Scope {
     map: HashMap<String, Symbol>,
 }
@@ -116,6 +116,7 @@ impl Scope {
 }
 
 /// represents the stack of the runtime, of all the variables defined
+#[derive(Default)]
 pub struct ScopeStack {
     // bottom Scope is the global scope. must contain at least 1 value.
     stack: Vec<Scope>,
@@ -123,10 +124,9 @@ pub struct ScopeStack {
 
 impl ScopeStack {
     pub fn new() -> Self {
-        let mut stack: Vec<Scope> = Vec::new();
-        stack.push(Scope::new());
-
-        Self { stack }
+        Self {
+            stack: vec![Scope::new()],
+        }
     }
 
     /// create a new scope when entering a new block
@@ -174,7 +174,7 @@ impl ScopeStack {
     // same as the last function except returns a mutable reference
     pub fn lookup_all_scopes_mut(&mut self, name: &str) -> Option<&mut Symbol> {
         for scope in self.stack.iter_mut().rev() {
-            match scope.lookup_mut(&name) {
+            match scope.lookup_mut(name) {
                 Some(s) => {
                     return Some(s);
                 }
@@ -189,6 +189,7 @@ impl ScopeStack {
 }
 
 /// runtime
+#[derive(Default)]
 pub struct Interpreter {
     symbols: ScopeStack,
 }
@@ -284,7 +285,7 @@ impl Interpreter {
                         value = self.run_node(condition)?;
                     }
 
-                    return Ok(Value::VoidType);
+                    Ok(Value::VoidType)
                 }
             }
 
@@ -352,7 +353,7 @@ impl Interpreter {
         rhs: &ASTNode,
         op: TokenKind,
     ) -> Result<Value, RuntimeError> {
-        let lhs_value = self.run_node(&lhs)?;
+        let lhs_value = self.run_node(lhs)?;
 
         let is_logical = op == TokenKind::AndAnd || op == TokenKind::OrOr;
 
@@ -360,7 +361,7 @@ impl Interpreter {
             match op {
                 TokenKind::OrOr => {
                     let lhs_bool = match lhs_value {
-                        Boolean(b) => b,
+                        Value::Boolean(b) => b,
                         _ => {
                             return Err(RuntimeError {
                                 kind: RuntimeErrorKind::UnsupportedBinaryOperation {
@@ -376,10 +377,10 @@ impl Interpreter {
                         return Ok(Value::Boolean(true));
                     }
 
-                    let rhs_value = self.run_node(&rhs)?;
+                    let rhs_value = self.run_node(rhs)?;
 
                     let rhs_bool = match rhs_value {
-                        Boolean(b) => b,
+                        Value::Boolean(b) => b,
                         _ => {
                             return Err(RuntimeError {
                                 kind: RuntimeErrorKind::UnsupportedBinaryOperation {
@@ -395,7 +396,7 @@ impl Interpreter {
                 }
                 TokenKind::AndAnd => {
                     let lhs_bool = match lhs_value {
-                        Boolean(b) => b,
+                        Value::Boolean(b) => b,
                         _ => {
                             return Err(RuntimeError {
                                 kind: RuntimeErrorKind::UnsupportedBinaryOperation {
@@ -411,10 +412,10 @@ impl Interpreter {
                         return Ok(Value::Boolean(false));
                     }
 
-                    let rhs_value = self.run_node(&rhs)?;
+                    let rhs_value = self.run_node(rhs)?;
 
                     let rhs_bool = match rhs_value {
-                        Boolean(b) => b,
+                        Value::Boolean(b) => b,
                         _ => {
                             return Err(RuntimeError {
                                 kind: RuntimeErrorKind::UnsupportedBinaryOperation {
@@ -432,7 +433,7 @@ impl Interpreter {
             }
         }
 
-        let rhs_value = self.run_node(&rhs)?;
+        let rhs_value = self.run_node(rhs)?;
 
         let is_string_concat = op == TokenKind::Plus
             && (matches!(lhs_value, Value::String(_)) || matches!(rhs_value, Value::String(_)));
@@ -585,7 +586,7 @@ impl Interpreter {
         expr: &ASTNode,
         op: TokenKind,
     ) -> Result<Value, RuntimeError> {
-        let value = self.run_node(&expr)?;
+        let value = self.run_node(expr)?;
 
         if op == TokenKind::Bang {
             match value {
@@ -664,7 +665,7 @@ impl Interpreter {
                 end: var.end,
             })
         } else {
-            let value = self.run_node(&expr)?;
+            let value = self.run_node(expr)?;
 
             if constant {
                 self.symbols.define_constant(name, &value);
@@ -760,122 +761,5 @@ impl Interpreter {
             }
             _ => unreachable!(),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::parse::Parser;
-
-    fn run_ok(src: &str) -> Value {
-        let mut parser = Parser::new(src, "test.lang");
-        let program = parser.parse().unwrap_or_else(|_| panic!());
-        let mut interp = Interpreter::new();
-        interp.run(&program).unwrap_or_else(|_| {
-            panic!("expected runtime success, got error");
-        })
-    }
-
-    fn run_err(src: &str) -> RuntimeErrorKind {
-        let mut parser = Parser::new(src, "test.lang");
-        let program = parser.parse().unwrap_or_else(|_| panic!());
-        let mut interp = Interpreter::new();
-        interp.run(&program).unwrap_err().kind
-    }
-
-    #[test]
-    fn builtin_constant_and_arithmetic() {
-        assert_eq!(run_ok("__COOL_NUMBER;"), Value::Integer(67));
-        assert_eq!(run_ok("2 + 3 * 4;"), Value::Integer(14));
-        assert_eq!(run_ok("5 / 2.0;"), Value::Float(2.5));
-        assert_eq!(run_ok("-10;"), Value::Integer(-10));
-        assert_eq!(run_ok("!false;"), Value::Boolean(true));
-    }
-
-    #[test]
-    fn string_concat_and_mixed_equality() {
-        assert_eq!(
-            run_ok(r#""count: " + 5;"#),
-            Value::String("count: 5".to_string())
-        );
-        assert_eq!(run_ok("1 == 1.0;"), Value::Boolean(true));
-        assert_eq!(run_ok("1 != 2;"), Value::Boolean(true));
-        assert_eq!(run_ok(r#""a" == "a";"#), Value::Boolean(true));
-    }
-
-    #[test]
-    fn short_circuit_logical_operators() {
-        // right side references an undefined variable, so short-circuiting must skip evaluating it
-        assert_eq!(run_ok("false && nonexistent;"), Value::Boolean(false));
-        assert_eq!(run_ok("true || nonexistent;"), Value::Boolean(true));
-    }
-
-    #[test]
-    fn variables_constants_and_block_scoping() {
-        let src = r#"
-            var x = 10;
-            con y = 20;
-            {
-                var x = 99;
-                x = 100;
-            }
-            x = x + y;
-            x;
-        "#;
-        assert_eq!(run_ok(src), Value::Integer(30));
-    }
-
-    #[test]
-    fn conditionals_and_log_statement() {
-        let src = r#"
-            var result = 0;
-            if 10 > 5 {
-                log "greater";
-                result = 1;
-            } else {
-                result = 2;
-            }
-            result;
-        "#;
-        assert_eq!(run_ok(src), Value::Integer(1));
-    }
-
-    #[test]
-    fn runtime_errors_are_reported() {
-        assert!(matches!(
-            run_err("1 / 0;"),
-            RuntimeErrorKind::DivisionByZero
-        ));
-
-        assert!(matches!(
-            run_err("missing_var;"),
-            RuntimeErrorKind::UnknownName { ref name } if name == "missing_var"
-        ));
-
-        assert!(matches!(
-            run_err("var a = 1; var a = 2;"),
-            RuntimeErrorKind::AlreadyDefinedName { ref name } if name == "a"
-        ));
-
-        assert!(matches!(
-            run_err("con c = 1; c = 2;"),
-            RuntimeErrorKind::MutatingConstant { ref name } if name == "c"
-        ));
-
-        assert!(matches!(
-            run_err(r#"if 123 { log "bad"; }"#),
-            RuntimeErrorKind::UnsupportedType { ref name } if name == "int"
-        ));
-
-        assert!(matches!(
-            run_err(r#""hi" - "there";"#),
-            RuntimeErrorKind::UnsupportedBinaryOperation { ref op } if op == "-"
-        ));
-
-        assert!(matches!(
-            run_err(r#"!"not_bool";"#),
-            RuntimeErrorKind::UnsupportedUnaryOperation { ref op } if op == "!"
-        ));
     }
 }

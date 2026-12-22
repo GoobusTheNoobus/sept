@@ -403,7 +403,7 @@ impl Sema {
                         .push(Symbol::new(expr.resolved_type.clone(), *constant));
 
                     self.scopes.define(
-                        &name,
+                        name,
                         self.symbols.len() - 1, // the symbol we just defined
                     );
                 }

@@ -134,10 +134,7 @@ impl ASTNode {
             kind: ASTKind::Conditional {
                 condition: Box::new(condition),
                 if_block: Box::new(if_block),
-                else_block: match else_block {
-                    None => None,
-                    Some(node) => Some(Box::new(node)),
-                },
+                else_block: else_block.map(Box::new),
             },
             start,
             end,
@@ -278,7 +275,6 @@ pub struct ASTProgram {
     pub nodes: Vec<ASTNode>,
     pub filename: String,
     pub source: String,
-    current_node_id: usize,
 }
 
 impl ASTProgram {
@@ -287,7 +283,6 @@ impl ASTProgram {
             nodes: Vec::new(),
             filename: filename.to_string(),
             source: source.to_string(),
-            current_node_id: 0,
         }
     }
 }
