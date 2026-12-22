@@ -147,7 +147,7 @@ impl ScopeStack {
     }
 }
 
-struct Sema {
+pub struct Sema {
     diagnostics: Vec<Diagnostic>,
     scopes: ScopeStack,
 
@@ -165,14 +165,18 @@ impl Sema {
 
     /// annotates the ast with stuff like resolved types and finding name errors before
     /// runtime
-    pub fn annotate(&mut self, program: &mut ASTProgram) -> Vec<Symbol> {
+    pub fn annotate(&mut self, program: &mut ASTProgram) -> Result<Vec<Symbol>, Vec<Diagnostic>> {
         let mut symbols: Vec<Symbol> = Vec::new();
 
         for node in &mut program.nodes {
             self.annotate_node(node, &mut symbols);
         }
 
-        symbols
+        if self.diagnostics.is_empty() {
+            Ok(symbols)
+        } else {
+            Err(std::mem::take(&mut self.diagnostics))
+        }
     }
 
     fn annotate_node(&mut self, node: &mut ASTNode, symbols: &mut Vec<Symbol>) {

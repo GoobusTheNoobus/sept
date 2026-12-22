@@ -1,9 +1,13 @@
-use std::io::{self, Write};
+use std::{
+    io::{self, Write},
+    process,
+};
 
 use crate::{
     diagnostic::Diagnostic,
     interpreter::{Interpreter, RuntimeError, Value},
     parse::Parser,
+    sema::Sema,
 };
 
 pub mod ast;
@@ -23,9 +27,15 @@ pub fn evaluate(
     interpreter: &mut Interpreter,
 ) -> Result<Value, EvaluationError> {
     let mut parser = Parser::new(&source, &filename);
-    let ast = match parser.parse() {
+    let mut ast = match parser.parse() {
         Ok(ast) => ast,
         Err(diagnostics) => return Err(EvaluationError::CompilationError(diagnostics)),
+    };
+
+    let mut sema = Sema::new(&filename);
+    match sema.annotate(&mut ast) {
+        Ok(_) => {}
+        Err(err) => return Err(EvaluationError::CompilationError(err)),
     };
 
     let value = match interpreter.run(&ast) {
