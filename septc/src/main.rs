@@ -4,6 +4,7 @@ use septc::{
     diagnostic::{RED, RESET},
     evaluate,
     interpreter::Interpreter,
+    sema::Sema,
 };
 
 fn repl() -> Result<(), ()> {
@@ -19,6 +20,7 @@ fn repl() -> Result<(), ()> {
     };
 
     let mut last_prompt_is_interrupt = false;
+    let mut sema = Sema::new();
     let mut interpreter = Interpreter::new();
 
     loop {
@@ -34,7 +36,8 @@ fn repl() -> Result<(), ()> {
 
                 let input = input.trim_end().to_owned();
 
-                let value = match septc::evaluate(&input, "septcREPL", &mut interpreter) {
+                let value = match septc::evaluate(&input, "septcREPL", &mut sema, &mut interpreter)
+                {
                     Ok(value) => value,
                     Err(septc::EvaluationError::CompilationError(diagnostics)) => {
                         septc::diagnostic::report_compilation_error(&diagnostics, &input);
@@ -100,7 +103,12 @@ fn main() -> ExitCode {
             }
         };
 
-        match evaluate(&source, &filename, &mut Interpreter::new()) {
+        match evaluate(
+            &source,
+            &filename,
+            &mut Sema::new(),
+            &mut Interpreter::new(),
+        ) {
             Ok(_) => ExitCode::SUCCESS,
             Err(septc::EvaluationError::CompilationError(diagnostics)) => {
                 septc::diagnostic::report_compilation_error(&diagnostics, &source);

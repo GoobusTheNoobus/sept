@@ -42,6 +42,7 @@ impl std::fmt::Display for Type {
 }
 
 /// represents a variable or function or any value attatched to an identifier name
+#[derive(Clone)]
 pub struct Symbol {
     type_: Type,
     constant: bool,
@@ -70,19 +71,11 @@ impl Scope {
 
     /// lookups a variable/symbol, returns the index on the symbol table
     pub fn lookup(&self, name: &str) -> Option<usize> {
-        match self.map.get(name) {
-            Some(s) => Some(*s),
-            None => None,
-        }
+        self.map.get(name).copied()
     }
 
     /// defines a variable/symbol
     pub fn define(&mut self, name: &str, symbol_idx: usize) {
-        self.map.entry(name.to_string()).or_insert(symbol_idx);
-    }
-
-    /// defines a constant
-    pub fn define_constant(&mut self, name: &str, symbol_idx: usize) {
         self.map.entry(name.to_string()).or_insert(symbol_idx);
     }
 }
@@ -116,14 +109,6 @@ impl ScopeStack {
         self.stack.last_mut().unwrap().define(name, symbol_idx);
     }
 
-    /// defines a symbol in the current (top-most) scope that is immutable
-    pub fn define_constant(&mut self, name: &str, symbol_idx: usize) {
-        self.stack
-            .last_mut()
-            .unwrap()
-            .define_constant(name, symbol_idx);
-    }
-
     /// looks up a variable in the top-most (current) scope
     pub fn lookup_top_scope(&self, name: &str) -> Option<usize> {
         self.stack.last().unwrap().lookup(name)
@@ -147,39 +132,37 @@ impl ScopeStack {
     }
 }
 
+#[derive(Default)]
 pub struct Sema {
     diagnostics: Vec<Diagnostic>,
     scopes: ScopeStack,
-
-    filename: String,
+    symbols: Vec<Symbol>,
 }
 
 impl Sema {
-    pub fn new(filename: &str) -> Self {
+    pub fn new() -> Self {
         Self {
             diagnostics: Vec::new(),
             scopes: ScopeStack::new(),
-            filename: filename.to_string(),
+            symbols: Vec::new(),
         }
     }
 
     /// annotates the ast with stuff like resolved types and finding name errors before
     /// runtime
     pub fn annotate(&mut self, program: &mut ASTProgram) -> Result<Vec<Symbol>, Vec<Diagnostic>> {
-        let mut symbols: Vec<Symbol> = Vec::new();
-
         for node in &mut program.nodes {
-            self.annotate_node(node, &mut symbols);
+            self.annotate_node(node, &program.filename);
         }
 
         if self.diagnostics.is_empty() {
-            Ok(symbols)
+            Ok(self.symbols.clone())
         } else {
             Err(std::mem::take(&mut self.diagnostics))
         }
     }
 
-    fn annotate_node(&mut self, node: &mut ASTNode, symbols: &mut Vec<Symbol>) {
+    fn annotate_node(&mut self, node: &mut ASTNode, filename: &str) {
         match &mut node.kind {
             ASTKind::Integer { value: _ } => {
                 node.resolved_type = Type::Integer;
@@ -195,20 +178,20 @@ impl Sema {
             }
             ASTKind::Identifier { name, symbol_idx } => {
                 if let Some(lookup_idx) = self.scopes.lookup_all_scopes(name) {
-                    node.resolved_type = symbols[lookup_idx].type_.clone();
+                    node.resolved_type = self.symbols[lookup_idx].type_.clone();
                     *symbol_idx = Some(lookup_idx);
                 } else {
                     self.diagnostics.push(Diagnostic::new(
                         format!("unknown symbol '{}'", name),
-                        &self.filename,
+                        filename,
                         node.start,
                         node.end,
                     ));
                 }
             }
             ASTKind::BinaryExpression { lhs, rhs, op } => {
-                self.annotate_node(&mut *lhs, symbols);
-                self.annotate_node(&mut *rhs, symbols);
+                self.annotate_node(&mut *lhs, filename);
+                self.annotate_node(&mut *rhs, filename);
 
                 if lhs.resolved_type == Type::Nope || rhs.resolved_type == Type::Nope {
                     return;
@@ -230,6 +213,21 @@ impl Sema {
                         } else {
                             Type::Integer
                         };
+
+                    // catch constant division by 0 at compile time
+                    if matches!(op, TokenKind::Slash)
+                        && match rhs.kind {
+                            ASTKind::Integer { value } => value == 0,
+                            _ => false,
+                        }
+                    {
+                        self.diagnostics.push(Diagnostic::new(
+                            "cannot divide by 0".to_string(),
+                            filename,
+                            node.start,
+                            node.end,
+                        ));
+                    }
                     return;
                 }
 
@@ -238,6 +236,23 @@ impl Sema {
                     lhs.resolved_type == Type::Boolean && rhs.resolved_type == Type::Boolean;
 
                 if is_logical_op && is_boolean {
+                    node.resolved_type = Type::Boolean;
+                    return;
+                }
+
+                let is_comparison_equality =
+                    *op == TokenKind::EqualEqual || *op == TokenKind::BangEqual;
+                if is_comparison_equality {
+                    // technically any type could be part of this operation
+                    node.resolved_type = Type::Boolean;
+                    return;
+                }
+
+                let is_comparison_relation = *op == TokenKind::LessEqual
+                    || *op == TokenKind::LessThan
+                    || *op == TokenKind::MoreEqual
+                    || *op == TokenKind::MoreThan;
+                if is_comparison_relation && is_numeric {
                     node.resolved_type = Type::Boolean;
                     return;
                 }
@@ -257,7 +272,7 @@ impl Sema {
                         lhs.resolved_type,
                         rhs.resolved_type
                     ),
-                    &self.filename,
+                    filename,
                     node.start,
                     node.end,
                 ));
@@ -265,12 +280,12 @@ impl Sema {
 
             ASTKind::Block { nodes } => {
                 for node in nodes {
-                    self.annotate_node(node, symbols);
+                    self.annotate_node(node, filename);
                 }
             }
 
             ASTKind::LogStatement { expr } => {
-                self.annotate_node(expr, symbols);
+                self.annotate_node(expr, filename);
             }
 
             ASTKind::Conditional {
@@ -278,7 +293,7 @@ impl Sema {
                 if_block,
                 else_block,
             } => {
-                self.annotate_node(condition, symbols);
+                self.annotate_node(condition, filename);
                 if condition.resolved_type == Type::Nope {
                     return;
                 }
@@ -289,20 +304,20 @@ impl Sema {
                             "expression must be 'bool', found '{}'",
                             condition.resolved_type
                         ),
-                        &self.filename,
+                        filename,
                         condition.start,
                         condition.end,
                     ));
                 }
 
-                self.annotate_node(if_block, symbols);
+                self.annotate_node(if_block, filename);
                 if let Some(block) = else_block {
-                    self.annotate_node(block, symbols);
+                    self.annotate_node(block, filename);
                 }
             }
 
             ASTKind::WhileLoop { condition, block } => {
-                self.annotate_node(condition, symbols);
+                self.annotate_node(condition, filename);
                 if condition.resolved_type == Type::Nope {
                     return;
                 }
@@ -313,17 +328,17 @@ impl Sema {
                             "expression must be 'bool', found '{}'",
                             condition.resolved_type
                         ),
-                        &self.filename,
+                        filename,
                         condition.start,
                         condition.end,
                     ));
                 }
 
-                self.annotate_node(block, symbols);
+                self.annotate_node(block, filename);
             }
 
             ASTKind::UnaryExpression { expr, op } => {
-                self.annotate_node(expr, symbols);
+                self.annotate_node(expr, filename);
                 if expr.resolved_type == Type::Nope {
                     return;
                 }
@@ -346,7 +361,7 @@ impl Sema {
                         op.as_operator_string(),
                         expr.resolved_type,
                     ),
-                    &self.filename,
+                    filename,
                     node.start,
                     node.end,
                 ));
@@ -370,24 +385,26 @@ impl Sema {
                             "symnbol '{}' has already been declared in the current scope",
                             name
                         ),
-                        &self.filename,
+                        filename,
                         var.start,
                         var.end,
                     ));
 
-                    self.annotate_node(expr, symbols);
+                    self.annotate_node(expr, filename);
                 } else {
                     // you may have noticed that this is done above, this is because I want the
                     // order to be consistent, of analyzing the name, then analzing the value.
-                    self.annotate_node(expr, symbols);
+                    self.annotate_node(expr, filename);
                     if expr.resolved_type == Type::Nope {
                         return;
                     }
 
-                    symbols.push(Symbol::new(expr.resolved_type.clone(), *constant));
+                    self.symbols
+                        .push(Symbol::new(expr.resolved_type.clone(), *constant));
+
                     self.scopes.define(
                         &name,
-                        symbols.len() - 1, // the symbol we just defined
+                        self.symbols.len() - 1, // the symbol we just defined
                     );
                 }
             }
@@ -402,19 +419,28 @@ impl Sema {
                 };
 
                 if let Some(lookup) = self.scopes.lookup_all_scopes(name) {
-                    self.annotate_node(expr, symbols);
+                    self.annotate_node(expr, filename);
                     if expr.resolved_type == Type::Nope {
                         return;
                     }
 
-                    let var_type = symbols[lookup].type_.clone();
+                    if self.symbols[lookup].constant {
+                        self.diagnostics.push(Diagnostic::new(
+                            format!("cannot mutate immutable symbol '{}'", name),
+                            filename,
+                            node.start,
+                            node.end,
+                        ));
+                    }
+
+                    let var_type = self.symbols[lookup].type_.clone();
                     if expr.resolved_type != var_type {
                         self.diagnostics.push(Diagnostic::new(
                             format!(
                                 "cannot assign '{}' to symbol of type '{}'",
                                 expr.resolved_type, var_type
                             ),
-                            &self.filename,
+                            filename,
                             node.start,
                             node.end,
                         ));
@@ -424,12 +450,12 @@ impl Sema {
                 } else {
                     self.diagnostics.push(Diagnostic::new(
                         format!("symnbol '{}' is undefined", name),
-                        &self.filename,
+                        filename,
                         var.start,
                         var.end,
                     ));
 
-                    self.annotate_node(expr, symbols);
+                    self.annotate_node(expr, filename);
                 }
             }
             _ => {

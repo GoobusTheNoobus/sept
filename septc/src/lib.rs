@@ -24,6 +24,7 @@ pub enum EvaluationError {
 pub fn evaluate(
     source: &str,
     filename: &str,
+    sema: &mut Sema,
     interpreter: &mut Interpreter,
 ) -> Result<Value, EvaluationError> {
     let mut parser = Parser::new(&source, &filename);
@@ -32,7 +33,6 @@ pub fn evaluate(
         Err(diagnostics) => return Err(EvaluationError::CompilationError(diagnostics)),
     };
 
-    let mut sema = Sema::new(&filename);
     match sema.annotate(&mut ast) {
         Ok(_) => {}
         Err(err) => return Err(EvaluationError::CompilationError(err)),
