@@ -34,7 +34,7 @@ pub fn evaluate(
     };
 
     match sema.annotate(&mut ast) {
-        Ok(_) => {}
+        Ok(symbols) => {}
         Err(err) => return Err(EvaluationError::CompilationError(err)),
     };
 
