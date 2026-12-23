@@ -58,13 +58,8 @@ Running:
 
 ## My ambitions
 
-I hope to make Sept self-hosted someday, with it compiling bytecode targeting a
-Virtual Machine that I will implement in Rust.
-
-## Testing
-
-Previously, all test suites were written by AI. However, I removed them and
-intend to write them by hand, just like the rest of the project.
+I hope to make Sept self-hosted someday, with it having LLVM or a custom 
+backend, compiling to native machine code.
 
 ## License
 

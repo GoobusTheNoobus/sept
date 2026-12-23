@@ -7,6 +7,7 @@ pub const GRAY: &str = "\x1b[90m";
 pub const RESET: &str = "\x1b[0m";
 pub const BOLD: &str = "\x1b[1m";
 
+#[derive(Debug)]
 pub struct Diagnostic {
     message: String,
     filename: String,

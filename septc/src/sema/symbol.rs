@@ -2,7 +2,7 @@ use crate::sema::sema_type::Type;
 use std::collections::HashMap;
 
 /// represents a variable or function or any value attatched to an identifier name
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Symbol {
     pub type_: Type,
     pub constant: bool,
