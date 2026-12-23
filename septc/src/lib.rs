@@ -1,5 +1,3 @@
-use std::io::{self, Write};
-
 use crate::{diagnostic::Diagnostic, parse::parser::Parser, sema::Sema};
 
 pub mod ast;

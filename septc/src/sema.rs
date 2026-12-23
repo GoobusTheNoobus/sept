@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fmt::format};
+use std::collections::HashMap;
 
 use crate::{
     ast::{ASTKind, ASTNode, ASTProgram},
@@ -187,7 +187,7 @@ impl Sema {
     }
 
     fn lookup_type(&self, name: &str) -> Option<Type> {
-        self.types.get(name).map(|x| x.clone())
+        self.types.get(name).cloned()
     }
 
     /// annotates the ast with stuff like resolved types and finding name errors before
@@ -465,7 +465,7 @@ impl Sema {
                             _ => unreachable!(),
                         };
 
-                        if let Some(var_type) = self.lookup_type(&typename) {
+                        if let Some(var_type) = self.lookup_type(typename) {
                             if var_type.clone() != expr.resolved_type {
                                 self.diagnostics.push(Diagnostic::new(
                                     format!(

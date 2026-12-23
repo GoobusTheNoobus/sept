@@ -1,8 +1,5 @@
-use std::fmt::format;
-
 use crate::ast::{ASTKind, ASTNode, ASTProgram};
 use crate::diagnostic::Diagnostic;
-use crate::parse::TokenKind::Identifier;
 use crate::parse::{Token, TokenKind, lexer::Lexer};
 
 /// component that turns a token list into an abstract syntax tree
