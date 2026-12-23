@@ -1,6 +1,9 @@
 use crate::ast::{ASTKind, ASTNode, ASTProgram};
 use crate::diagnostic::Diagnostic;
-use crate::parse::{Token, TokenKind, lexer::Lexer};
+use crate::parse::{
+    lexer::Lexer,
+    token::{Token, TokenKind},
+};
 
 /// component that turns a token list into an abstract syntax tree
 pub struct Parser {

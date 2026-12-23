@@ -1,4 +1,4 @@
-use crate::{parse::TokenKind, sema::Type};
+use crate::{parse::token::TokenKind, sema::sema_type::Type};
 
 /// tagged enum containing the kind of an AST node and its data.
 #[derive(Debug, Clone)]

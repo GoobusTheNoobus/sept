@@ -1,5 +1,5 @@
 use crate::Diagnostic;
-use crate::parse::{Token, TokenKind};
+use crate::parse::token::{Token, TokenKind};
 
 /// component for tokenizing raw source code
 pub struct Lexer {
