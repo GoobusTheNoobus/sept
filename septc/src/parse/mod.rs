@@ -1,6 +1,5 @@
 pub mod lexer;
 pub mod parser;
-pub mod tests;
 
 /// enum for what kind a token is parsed is
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -41,6 +40,7 @@ pub enum TokenKind {
     LeftBrace,
     RightBrace,
     Semicolon,
+    Comma,
 }
 
 impl TokenKind {

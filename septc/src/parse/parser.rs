@@ -1,3 +1,5 @@
+use std::fmt::format;
+
 use crate::ast::{ASTKind, ASTNode, ASTProgram};
 use crate::diagnostic::Diagnostic;
 use crate::parse::{Token, TokenKind, lexer::Lexer};
@@ -395,13 +397,60 @@ impl Parser {
         {
             let start = self.peek().start;
             let op = self.next().kind;
-            let expr = self.parse_unary();
+            let expr = self.parse_postfix();
             let end = expr.end;
 
             ASTNode::unary(expr, op, start, end, self.next_id())
         } else {
-            self.parse_primary()
+            self.parse_postfix()
         }
+    }
+
+    /// parses a postfix expression, like function calls
+    fn parse_postfix(&mut self) -> ASTNode {
+        let mut expr = self.parse_primary();
+
+        // using a while loop, we allow chaining like  `get_func()()`
+        while !self.end() && self.peek().kind == TokenKind::LeftParenth {
+            let start = expr.start;
+
+            // consume '('
+            self.next();
+
+            let mut params: Vec<ASTNode> = vec![];
+
+            while !self.end() && self.peek().kind != TokenKind::RightParenth {
+                params.push(self.parse_expr());
+
+                if self.peek().kind == TokenKind::RightParenth {
+                    break;
+                }
+
+                if let Err(token) = self.expect(TokenKind::Comma) {
+                    self.diagnostics.push(Diagnostic::new(
+                        format!("expected ',', found {}", token.repr()),
+                        &self.filename,
+                        self.pos,
+                        self.pos + 1,
+                    ));
+                }
+            }
+
+            if let Err(token) = self.expect(TokenKind::RightParenth) {
+                self.diagnostics.push(Diagnostic::new(
+                    format!("expected ')', found '{}", token.repr()),
+                    &self.filename,
+                    self.pos,
+                    self.pos + 1,
+                ));
+            }
+
+            let end = self.pos;
+
+            expr = ASTNode::func_call(expr, params, start, end, self.next_id())
+        }
+
+        expr
     }
 
     /// parses a literal value

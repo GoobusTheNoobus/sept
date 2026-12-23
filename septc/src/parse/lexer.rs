@@ -169,6 +169,13 @@ impl Lexer {
                 true
             }
 
+            ',' => {
+                self.tokens
+                    .push(Token::new(",", self.pos, self.pos + 1, TokenKind::Comma));
+                self.next();
+                true
+            }
+
             '+' => {
                 self.tokens
                     .push(Token::new("+", self.pos, self.pos + 1, TokenKind::Plus));

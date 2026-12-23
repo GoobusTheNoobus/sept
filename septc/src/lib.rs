@@ -1,25 +1,17 @@
-use interpreter::{Interpreter, RuntimeError, Value};
 use std::io::{self, Write};
 
 use crate::{diagnostic::Diagnostic, parse::parser::Parser, sema::Sema};
 
 pub mod ast;
 pub mod diagnostic;
-pub mod interpreter;
 pub mod parse;
 pub mod sema;
 
 pub enum EvaluationError {
     CompilationError(Vec<Diagnostic>),
-    RuntimeError(RuntimeError),
 }
 
-pub fn evaluate(
-    source: &str,
-    filename: &str,
-    sema: &mut Sema,
-    interpreter: &mut Interpreter,
-) -> Result<Value, EvaluationError> {
+pub fn evaluate(source: &str, filename: &str, sema: &mut Sema) -> Result<(), EvaluationError> {
     let mut parser = Parser::new(source, filename);
     let mut ast = match parser.parse() {
         Ok(ast) => ast,
@@ -31,12 +23,5 @@ pub fn evaluate(
         Err(err) => return Err(EvaluationError::CompilationError(err)),
     };
 
-    let value = match interpreter.run(&ast) {
-        Ok(value) => value,
-        Err(err) => return Err(EvaluationError::RuntimeError(err)),
-    };
-
-    io::stdout().flush().unwrap();
-
-    Ok(value)
+    Ok(())
 }

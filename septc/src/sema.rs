@@ -13,6 +13,12 @@ pub enum Type {
     Float,
     Boolean,
     String,
+
+    Function {
+        ret_type: Box<Type>,
+        param_type: Vec<Type>,
+    },
+
     VoidType,
 }
 
@@ -36,6 +42,20 @@ impl std::fmt::Display for Type {
             }
             Self::VoidType => {
                 write!(f, "void")
+            }
+            Self::Function {
+                ret_type,
+                param_type,
+            } => {
+                let mut operand_name = String::new();
+                for i in 0..param_type.len() {
+                    operand_name += &param_type[i].to_string();
+                    if i != param_type.len() - 1 {
+                        operand_name += ", ";
+                    }
+                }
+
+                write!(f, "({}) -> {}", operand_name, ret_type)
             }
         }
     }
@@ -141,10 +161,20 @@ pub struct Sema {
 
 impl Sema {
     pub fn new() -> Self {
+        let mut scopes = ScopeStack::new();
+        let symbols: Vec<Symbol> = vec![Symbol {
+            type_: Type::Function {
+                ret_type: Box::new(Type::VoidType),
+                param_type: vec![Type::String],
+            },
+            constant: true,
+        }];
+        scopes.define("println", 0);
+
         Self {
             diagnostics: Vec::new(),
-            scopes: ScopeStack::new(),
-            symbols: Vec::new(),
+            scopes,
+            symbols,
         }
     }
 
@@ -458,6 +488,77 @@ impl Sema {
                     self.annotate_node(expr, filename);
                 }
             }
+
+            ASTKind::FunctionCall { expr, params } => {
+                self.annotate_node(expr, filename);
+
+                if expr.resolved_type == Type::Nope {
+                    return;
+                }
+
+                if !matches!(
+                    &expr.resolved_type,
+                    Type::Function {
+                        ret_type: _,
+                        param_type: _
+                    }
+                ) {
+                    self.diagnostics.push(Diagnostic::new(
+                        format!("value of type '{}' cannot be called", expr.resolved_type),
+                        filename,
+                        expr.start,
+                        expr.end,
+                    ));
+                    return;
+                }
+
+                let (function_ret, function_param) = match &expr.resolved_type {
+                    Type::Function {
+                        ret_type,
+                        param_type,
+                    } => (ret_type, param_type),
+                    _ => unreachable!(),
+                };
+
+                // analyze parameters one by one. overloading is not allowed
+
+                if params.len() != function_param.len() {
+                    self.diagnostics.push(Diagnostic::new(
+                        format!(
+                            "expected {} parameters, found {}",
+                            function_param.len(),
+                            params.len()
+                        ),
+                        filename,
+                        expr.start,
+                        expr.end,
+                    ));
+                    return;
+                }
+
+                for i in 0..params.len() {
+                    self.annotate_node(&mut params[i], filename);
+                    let param_type = params[i].resolved_type.clone();
+
+                    if param_type == Type::Nope {
+                        continue;
+                    }
+
+                    if param_type != function_param[i] {
+                        self.diagnostics.push(Diagnostic::new(
+                            format!(
+                                "cannot assign '{}' to parameter of type '{}'",
+                                param_type, function_param[i]
+                            ),
+                            filename,
+                            params[i].start,
+                            params[i].end,
+                        ));
+                        continue;
+                    }
+                }
+            }
+
             _ => {
                 panic!("unknown ast node {:?}", node)
             }

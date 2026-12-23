@@ -1,7 +1,5 @@
 use std::cmp::{max, min};
 
-use crate::interpreter::{RuntimeError, RuntimeErrorKind};
-
 pub const RED: &str = "\x1b[31m";
 pub const BLUE: &str = "\x1b[34m";
 pub const LIGHT_GRAY: &str = "\x1b[37m";
@@ -35,33 +33,6 @@ pub fn report_compilation_error(diagnostics: &[Diagnostic], source: &str) {
     for d in diagnostics {
         emit_diagnostic(&d.message, &d.filename, d.start, d.end, source);
     }
-}
-
-pub fn report_runtime_error(err: &RuntimeError, source: &str, filename: &str) {
-    let message = match &err.kind {
-        RuntimeErrorKind::DivisionByZero => "cannot divide by 0".to_string(),
-        RuntimeErrorKind::UnknownName { name } => format!("unknown name '{}'", name),
-        RuntimeErrorKind::AlreadyDefinedName { name } => {
-            format!(
-                "name '{}' has already been defined in the current scope",
-                name
-            )
-        }
-        RuntimeErrorKind::MutatingConstant { name } => {
-            format!("cannot change immutable '{}'", name)
-        }
-        RuntimeErrorKind::UnsupportedBinaryOperation { op } => {
-            format!("unsupported binary operation '{op}' of given operands")
-        }
-        RuntimeErrorKind::UnsupportedUnaryOperation { op } => {
-            format!("unsuppored unary operation '{op}' of given operand")
-        }
-        RuntimeErrorKind::UnsupportedType { name } => {
-            format!("type '{name}' is not supported here")
-        }
-    };
-
-    emit_diagnostic(&message, filename, err.start, err.end, source);
 }
 
 fn emit_diagnostic(message: &str, filename: &str, start: usize, end: usize, source: &str) {

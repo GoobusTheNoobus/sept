@@ -40,6 +40,10 @@ pub enum ASTKind {
         expr: Box<ASTNode>,
         op: TokenKind,
     },
+    FunctionCall {
+        expr: Box<ASTNode>,
+        params: Vec<Box<ASTNode>>,
+    },
     VarDeclarationStatement {
         var: Box<ASTNode>,
         expr: Box<ASTNode>,
@@ -114,6 +118,25 @@ impl ASTNode {
         Self {
             kind: ASTKind::LogStatement {
                 expr: Box::new(expr),
+            },
+            start,
+            end,
+            node_id,
+            resolved_type: Type::Nope,
+        }
+    }
+
+    pub fn func_call(
+        expr: ASTNode,
+        params: Vec<ASTNode>,
+        start: usize,
+        end: usize,
+        node_id: usize,
+    ) -> Self {
+        Self {
+            kind: ASTKind::FunctionCall {
+                expr: Box::new(expr),
+                params: params.into_iter().map(Box::new).collect(),
             },
             start,
             end,
