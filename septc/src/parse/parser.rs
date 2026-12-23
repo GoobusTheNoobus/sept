@@ -2,6 +2,7 @@ use std::fmt::format;
 
 use crate::ast::{ASTKind, ASTNode, ASTProgram};
 use crate::diagnostic::Diagnostic;
+use crate::parse::TokenKind::Identifier;
 use crate::parse::{Token, TokenKind, lexer::Lexer};
 
 /// component that turns a token list into an abstract syntax tree
@@ -111,10 +112,11 @@ impl Parser {
                 ASTNode::log(expr, start, end, self.next_id())
             }
 
-            TokenKind::KeywordVar => {
+            TokenKind::KeywordVar | TokenKind::KeywordCon => {
                 let start = self.pos;
+                let constant = self.peek().kind == TokenKind::KeywordCon;
 
-                // consume 'var'
+                // consume 'var' or 'con'
                 self.next();
 
                 let left = self.parse_expr_no_assignment();
@@ -134,44 +136,11 @@ impl Parser {
                     }
                 }
 
-                if let Err(token) = self.expect(TokenKind::Equal) {
-                    self.diagnostics.push(Diagnostic::new(
-                        format!("expected '=', found {}", token.repr()),
-                        &self.filename,
-                        self.pos,
-                        self.pos + 1,
-                    ));
-                }
-
-                let right = self.parse_expr();
-                let end = self.pos;
-
-                self.expect_semicolon();
-
-                ASTNode::var_declaration(left, right, false, start, end, self.next_id())
-            }
-
-            TokenKind::KeywordCon => {
-                let start = self.pos;
-
-                // consume 'var'
-                self.next();
-
-                let left = self.parse_expr_no_assignment();
-
-                match &left.kind {
-                    ASTKind::Identifier {
-                        name: _,
-                        symbol_idx: _,
-                    } => {}
-                    _ => {
-                        self.diagnostics.push(Diagnostic::new(
-                            "invalid left-hand-side of assignment".to_string(),
-                            &self.filename,
-                            left.start,
-                            left.end,
-                        ));
-                    }
+                // type annotation
+                let mut type_: Option<ASTNode> = None;
+                if self.peek().kind == TokenKind::Colon {
+                    self.next(); // skip :
+                    type_ = Some(self.parse_typename());
                 }
 
                 if let Err(token) = self.expect(TokenKind::Equal) {
@@ -188,7 +157,7 @@ impl Parser {
 
                 self.expect_semicolon();
 
-                ASTNode::var_declaration(left, right, true, start, end, self.next_id())
+                ASTNode::var_declaration(left, type_, right, constant, start, end, self.next_id())
             }
 
             TokenKind::LeftBrace => {
@@ -567,6 +536,26 @@ impl Parser {
                 ));
             }
         }
+    }
+
+    fn parse_typename(&mut self) -> ASTNode {
+        let token = self.peek();
+
+        if token.kind != TokenKind::Identifier {
+            self.diagnostics.push(Diagnostic::new(
+                format!("expected type name, found {}", token.repr()),
+                &self.filename,
+                token.start,
+                token.end,
+            ));
+
+            self.next();
+            return ASTNode::error(token.start, token.end, self.next_id());
+        }
+
+        self.next();
+
+        ASTNode::identifier(&token.text, token.start, token.end, self.next_id())
     }
 
     /// makes sure each node gets a unique node id, which allows for

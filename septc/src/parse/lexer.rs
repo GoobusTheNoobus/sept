@@ -250,6 +250,13 @@ impl Lexer {
                 }
             }
 
+            ':' => {
+                self.tokens
+                    .push(Token::new(":", self.pos, self.pos + 1, TokenKind::Colon));
+                self.next();
+                true
+            }
+
             '!' => {
                 if self.peek_offset(1) == '=' {
                     self.tokens.push(Token::new(
@@ -341,6 +348,8 @@ impl Lexer {
             kind = TokenKind::KeywordElse;
         } else if text == "while" {
             kind = TokenKind::KeywordWhile;
+        } else if text == "func" {
+            kind = TokenKind::KeywordFunc;
         } else if text == "true" || text == "false" {
             kind = TokenKind::Boolean;
         }

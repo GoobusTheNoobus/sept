@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, fmt::format};
 
 use crate::{
     ast::{ASTKind, ASTNode, ASTProgram},
@@ -157,6 +157,7 @@ pub struct Sema {
     diagnostics: Vec<Diagnostic>,
     scopes: ScopeStack,
     symbols: Vec<Symbol>,
+    types: HashMap<String, Type>,
 }
 
 impl Sema {
@@ -175,7 +176,18 @@ impl Sema {
             diagnostics: Vec::new(),
             scopes,
             symbols,
+            types: HashMap::from([
+                ("int".to_string(), Type::Integer),
+                ("float".to_string(), Type::Float),
+                ("bool".to_string(), Type::Boolean),
+                ("string".to_string(), Type::String),
+                ("void".to_string(), Type::VoidType),
+            ]),
         }
+    }
+
+    fn lookup_type(&self, name: &str) -> Option<Type> {
+        self.types.get(name).map(|x| x.clone())
     }
 
     /// annotates the ast with stuff like resolved types and finding name errors before
@@ -207,7 +219,14 @@ impl Sema {
                 node.resolved_type = Type::String;
             }
             ASTKind::Identifier { name, symbol_idx } => {
-                if let Some(lookup_idx) = self.scopes.lookup_all_scopes(name) {
+                if let Some(type_) = self.lookup_type(name) {
+                    self.diagnostics.push(Diagnostic::new(
+                        format!("expected value, found type '{}'", type_),
+                        filename,
+                        node.start,
+                        node.end,
+                    ));
+                } else if let Some(lookup_idx) = self.scopes.lookup_all_scopes(name) {
                     node.resolved_type = self.symbols[lookup_idx].type_.clone();
                     *symbol_idx = Some(lookup_idx);
                 } else {
@@ -398,6 +417,7 @@ impl Sema {
             }
             ASTKind::VarDeclarationStatement {
                 var,
+                annotated_type,
                 expr,
                 constant,
             } => {
@@ -409,10 +429,17 @@ impl Sema {
                     _ => unreachable!(),
                 };
 
-                if self.scopes.lookup_top_scope(name).is_some() {
+                if let Some(typename) = self.lookup_type(name) {
+                    self.diagnostics.push(Diagnostic::new(
+                        format!("expected identifier, found type '{}'", typename),
+                        filename,
+                        var.start,
+                        var.end,
+                    ));
+                } else if self.scopes.lookup_top_scope(name).is_some() {
                     self.diagnostics.push(Diagnostic::new(
                         format!(
-                            "symnbol '{}' has already been declared in the current scope",
+                            "symbol '{}' has already been declared in the current scope",
                             name
                         ),
                         filename,
@@ -429,8 +456,45 @@ impl Sema {
                         return;
                     }
 
+                    if let Some(type_) = annotated_type {
+                        let typename = match &type_.kind {
+                            ASTKind::Identifier {
+                                name,
+                                symbol_idx: _,
+                            } => name,
+                            _ => unreachable!(),
+                        };
+
+                        if let Some(var_type) = self.lookup_type(&typename) {
+                            if var_type.clone() != expr.resolved_type {
+                                self.diagnostics.push(Diagnostic::new(
+                                    format!(
+                                        "cannot assign '{}' to symbol of type '{}'",
+                                        expr.resolved_type, var_type
+                                    ),
+                                    filename,
+                                    expr.start,
+                                    expr.end,
+                                ));
+                            }
+
+                            node.resolved_type = var_type.clone();
+                        } else {
+                            self.diagnostics.push(Diagnostic::new(
+                                format!("unknown type '{}'", typename),
+                                filename,
+                                type_.start,
+                                type_.end,
+                            ));
+                            return;
+                        }
+                    } else {
+                        // no type annotation
+                        node.resolved_type = expr.resolved_type.clone();
+                    }
+
                     self.symbols
-                        .push(Symbol::new(expr.resolved_type.clone(), *constant));
+                        .push(Symbol::new(node.resolved_type.clone(), *constant));
 
                     self.scopes.define(
                         name,
@@ -448,7 +512,14 @@ impl Sema {
                     _ => unreachable!(),
                 };
 
-                if let Some(lookup) = self.scopes.lookup_all_scopes(name) {
+                if let Some(type_) = self.lookup_type(name) {
+                    self.diagnostics.push(Diagnostic::new(
+                        format!("expected symbol, found type '{}'", type_),
+                        filename,
+                        var.start,
+                        var.end,
+                    ));
+                } else if let Some(lookup) = self.scopes.lookup_all_scopes(name) {
                     self.annotate_node(expr, filename);
                     if expr.resolved_type == Type::Nope {
                         return;
@@ -519,6 +590,8 @@ impl Sema {
                     } => (ret_type, param_type),
                     _ => unreachable!(),
                 };
+
+                node.resolved_type = (**function_ret).clone();
 
                 // analyze parameters one by one. overloading is not allowed
 

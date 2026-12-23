@@ -44,8 +44,19 @@ pub enum ASTKind {
         expr: Box<ASTNode>,
         params: Vec<Box<ASTNode>>,
     },
+    FunctionDefinition {
+        expr: Box<ASTNode>,
+        params: Vec<ASTNode>,
+        ret_type: Box<ASTNode>,
+        body: Box<ASTNode>,
+    },
+    FunctionDefinitionParam {
+        expr: Box<ASTNode>,
+        type_: Box<ASTNode>,
+    },
     VarDeclarationStatement {
         var: Box<ASTNode>,
+        annotated_type: Option<Box<ASTNode>>,
         expr: Box<ASTNode>,
         constant: bool,
     },
@@ -244,6 +255,7 @@ impl ASTNode {
 
     pub fn var_declaration(
         var: ASTNode,
+        type_: Option<ASTNode>,
         expr: ASTNode,
         constant: bool,
         start: usize,
@@ -253,6 +265,7 @@ impl ASTNode {
         Self {
             kind: ASTKind::VarDeclarationStatement {
                 var: Box::new(var),
+                annotated_type: type_.map(Box::new),
                 expr: Box::new(expr),
                 constant,
             },

@@ -17,6 +17,7 @@ pub enum TokenKind {
     KeywordIf,
     KeywordElse,
     KeywordWhile,
+    KeywordFunc,
 
     Plus,
     Minus,
@@ -40,6 +41,7 @@ pub enum TokenKind {
     LeftBrace,
     RightBrace,
     Semicolon,
+    Colon,
     Comma,
 }
 
