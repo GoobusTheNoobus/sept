@@ -3,7 +3,7 @@ use std::{fs, process::ExitCode};
 use septc::{
     diagnostic::{RED, RESET},
     evaluate,
-    sema::Sema,
+    sema::analysis::Sema,
 };
 
 fn main() -> ExitCode {

@@ -1,4 +1,4 @@
-use crate::{diagnostic::Diagnostic, parse::parser::Parser, sema::Sema};
+use crate::{diagnostic::Diagnostic, parse::parser::Parser, sema::analysis::Sema};
 
 pub mod ast;
 pub mod diagnostic;

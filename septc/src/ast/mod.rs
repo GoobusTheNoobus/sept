@@ -1,0 +1,84 @@
+pub mod init;
+pub mod program;
+
+use crate::{parse::token::TokenKind, sema::sema_type::Type};
+
+/// tagged enum containing the kind of an AST node and its data.
+#[derive(Debug, Clone)]
+pub enum ASTKind {
+    Integer {
+        value: i32,
+    },
+    Float {
+        value: f64,
+    },
+    String {
+        value: String,
+    },
+    Boolean {
+        value: bool,
+    },
+    Identifier {
+        name: String,
+        symbol_idx: Option<usize>,
+    },
+    LogStatement {
+        expr: Box<ASTNode>,
+    },
+    Conditional {
+        condition: Box<ASTNode>,
+        if_block: Box<ASTNode>,
+        else_block: Option<Box<ASTNode>>,
+    },
+    WhileLoop {
+        condition: Box<ASTNode>,
+        block: Box<ASTNode>,
+    },
+    BinaryExpression {
+        lhs: Box<ASTNode>,
+        rhs: Box<ASTNode>,
+        op: TokenKind,
+    },
+    UnaryExpression {
+        expr: Box<ASTNode>,
+        op: TokenKind,
+    },
+    FunctionCall {
+        expr: Box<ASTNode>,
+        params: Vec<Box<ASTNode>>,
+    },
+    FunctionDefinition {
+        expr: Box<ASTNode>,
+        params: Vec<ASTNode>,
+        ret_type: Box<ASTNode>,
+        body: Box<ASTNode>,
+    },
+    FunctionDefinitionParam {
+        expr: Box<ASTNode>,
+        type_: Box<ASTNode>,
+    },
+    VarDeclarationStatement {
+        var: Box<ASTNode>,
+        annotated_type: Option<Box<ASTNode>>,
+        expr: Box<ASTNode>,
+        constant: bool,
+    },
+    VarAssignmentExpression {
+        var: Box<ASTNode>,
+        expr: Box<ASTNode>,
+    },
+    Block {
+        nodes: Vec<ASTNode>,
+    },
+    Error,
+}
+
+/// contains the tagged enum of ASTKind and location & shared info
+#[derive(Debug, Clone)]
+pub struct ASTNode {
+    pub kind: ASTKind,
+    pub start: usize,
+    pub end: usize,
+    pub node_id: usize,
+    pub resolved_type: Type,
+}
