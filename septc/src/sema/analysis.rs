@@ -1,3 +1,4 @@
+use crate::parse::parser::Parser;
 use crate::sema::sema_type::Type;
 use crate::sema::symbol::{ScopeStack, Symbol};
 use std::collections::HashMap;
@@ -486,6 +487,99 @@ impl Sema {
                         continue;
                     }
                 }
+            }
+
+            ASTKind::FunctionDefinition {
+                expr,
+                params,
+                annotated_type,
+                body,
+            } => {
+                let name = match &expr.kind {
+                    ASTKind::Identifier {
+                        name,
+                        symbol_idx: _,
+                    } => name,
+                    _ => unreachable!(),
+                };
+
+                let mut name_is_valid = true;
+
+                if let Some(typename) = self.lookup_type(name) {
+                    self.diagnostics.push(Diagnostic::new(
+                        format!("expected identifier, found type '{}'", typename),
+                        filename,
+                        expr.start,
+                        expr.end,
+                    ));
+                    name_is_valid = false;
+                } else if let Some(_) = self.scopes.lookup_top_scope(name) {
+                    self.diagnostics.push(Diagnostic::new(
+                        format!(
+                            "symbol '{}' has already been declared in the current scope (overloading isn't allowed)",
+                            name,
+                        ),
+                        filename,
+                        expr.start,
+                        expr.end,
+                    ));
+                    name_is_valid = false;
+                }
+
+                // analyze params
+                for node in params.iter_mut() {
+                    let (expr, type_) = match &node.kind {
+                        ASTKind::FunctionDefinitionParam { expr, type_ } => (expr, type_),
+                        _ => unreachable!(),
+                    };
+
+                    let typename = match &type_.kind {
+                        ASTKind::Identifier {
+                            name,
+                            symbol_idx: _,
+                        } => name,
+                        _ => unreachable!(),
+                    };
+
+                    if let Some(resolved_type) = self.lookup_type(typename) {
+                        node.resolved_type = resolved_type;
+                    } else {
+                        self.diagnostics.push(Diagnostic::new(
+                            format!("unknown type '{}'", typename),
+                            filename,
+                            type_.start,
+                            type_.end,
+                        ));
+                    }
+                }
+
+                let ret_type = match &annotated_type {
+                    Some(t) => match &t.kind {
+                        ASTKind::Identifier {
+                            name,
+                            symbol_idx: _,
+                        } => match self.lookup_type(name) {
+                            Some(resolved_type) => resolved_type,
+                            None => {
+                                self.diagnostics.push(Diagnostic::new(
+                                    format!("unknown type '{}'", name),
+                                    filename,
+                                    t.start,
+                                    t.end,
+                                ));
+                                Type::Nope
+                            }
+                        },
+                        _ => unreachable!(),
+                    },
+                    None => Type::VoidType,
+                };
+
+                node.resolved_type = ret_type;
+
+                // analyze block finally
+
+                todo!()
             }
 
             _ => {

@@ -50,8 +50,8 @@ pub enum ASTKind {
     FunctionDefinition {
         expr: Box<ASTNode>,
         params: Vec<ASTNode>,
-        ret_type: Box<ASTNode>,
-        body: Box<ASTNode>,
+        annotated_type: Option<Box<ASTNode>>,
+        body: Option<Box<ASTNode>>,
     },
     FunctionDefinitionParam {
         expr: Box<ASTNode>,

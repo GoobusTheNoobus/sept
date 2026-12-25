@@ -184,10 +184,17 @@ impl Lexer {
             }
 
             '-' => {
-                self.tokens
-                    .push(Token::new("-", self.pos, self.pos + 1, TokenKind::Minus));
-                self.next();
-                true
+                if self.peek_offset(1) == '>' {
+                    self.tokens
+                        .push(Token::new("->", self.pos, self.pos + 2, TokenKind::Arrow));
+                    self.next_multiple(2);
+                    true
+                } else {
+                    self.tokens
+                        .push(Token::new("-", self.pos, self.pos + 1, TokenKind::Minus));
+                    self.next();
+                    true
+                }
             }
 
             '*' => {

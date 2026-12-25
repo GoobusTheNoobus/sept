@@ -96,17 +96,7 @@ impl Parser {
 
     /// expect a semicolon
     pub(super) fn expect_semicolon(&mut self) {
-        match self.expect(TokenKind::Semicolon) {
-            Ok(cool_unit_type) => cool_unit_type,
-            Err(token) => {
-                self.diagnostics.push(Diagnostic::new(
-                    format!("expected ';', found {}", token.repr()),
-                    &self.filename,
-                    token.start,
-                    token.end,
-                ));
-            }
-        }
+        self.expect(TokenKind::Semicolon, "';'");
     }
 
     /// advances by 1 and gets the old token
@@ -122,14 +112,18 @@ impl Parser {
     }
 
     /// expects a token of a certain kind, and consumes it
-    /// returns Ok(()) if what we expect is true, otherwise returns Err(token) where token is
-    /// the token that wasn't expected
-    pub(super) fn expect(&mut self, kind: TokenKind) -> Result<(), Token> {
+    /// if not found, pushes a diagnostic
+    pub(super) fn expect(&mut self, kind: TokenKind, text: &str) {
         if self.peek().kind == kind {
             self.next();
-            return Ok(());
+            return;
         }
 
-        Err(self.peek())
+        self.diagnostics.push(Diagnostic::new(
+            format!("expected {text}, found {}", self.peek().repr()),
+            &self.filename,
+            self.peek().start,
+            self.peek().end,
+        ));
     }
 }

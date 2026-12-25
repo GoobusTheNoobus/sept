@@ -40,6 +40,7 @@ pub enum TokenKind {
     Semicolon,
     Colon,
     Comma,
+    Arrow,
 }
 
 impl TokenKind {

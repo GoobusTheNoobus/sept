@@ -217,6 +217,49 @@ impl ASTNode {
         }
     }
 
+    pub fn func_def(
+        expr: ASTNode,
+        params: Vec<ASTNode>,
+        ret_type: Option<ASTNode>,
+        body: Option<ASTNode>,
+        start: usize,
+        end: usize,
+        node_id: usize,
+    ) -> Self {
+        Self {
+            kind: ASTKind::FunctionDefinition {
+                expr: Box::new(expr),
+                params,
+                annotated_type: ret_type.map(Box::new),
+                body: body.map(Box::new),
+            },
+
+            start,
+            end,
+            node_id,
+            resolved_type: Type::Nope,
+        }
+    }
+
+    pub fn func_param(
+        expr: ASTNode,
+        type_: ASTNode,
+        start: usize,
+        end: usize,
+        node_id: usize,
+    ) -> Self {
+        Self {
+            kind: ASTKind::FunctionDefinitionParam {
+                expr: Box::new(expr),
+                type_: Box::new(type_),
+            },
+            start,
+            end,
+            node_id,
+            resolved_type: Type::Nope,
+        }
+    }
+
     pub fn error(start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::Error,
@@ -224,23 +267,6 @@ impl ASTNode {
             end,
             node_id,
             resolved_type: Type::Nope,
-        }
-    }
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct ASTProgram {
-    pub nodes: Vec<ASTNode>,
-    pub filename: String,
-    pub source: String,
-}
-
-impl ASTProgram {
-    pub fn new(filename: &str, source: &str) -> Self {
-        Self {
-            nodes: Vec::new(),
-            filename: filename.to_string(),
-            source: source.to_string(),
         }
     }
 }

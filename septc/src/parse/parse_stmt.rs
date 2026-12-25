@@ -1,4 +1,5 @@
 use crate::Diagnostic;
+use crate::ast::ASTKind::Identifier;
 use crate::ast::{ASTKind, ASTNode};
 use crate::parse::parser::Parser;
 use crate::parse::token::TokenKind;
@@ -7,6 +8,7 @@ impl Parser {
     /// parses a statement, falls back to parsing expression
     pub(super) fn parse_statement(&mut self) -> ASTNode {
         match self.peek().kind {
+            TokenKind::KeywordFunc => self.parse_func(),
             TokenKind::KeywordWhile => self.parse_while(),
             TokenKind::KeywordIf => self.parse_if(),
             TokenKind::KeywordLog => self.parse_log(),
@@ -17,6 +19,110 @@ impl Parser {
                 self.expect_semicolon();
                 expr
             }
+        }
+    }
+
+    fn parse_func(&mut self) -> ASTNode {
+        let start = self.pos;
+
+        // consume 'func'
+        self.next();
+
+        let func = self.parse_primary();
+
+        if let Identifier {
+            name: _,
+            symbol_idx: _,
+        } = func.kind
+        {
+        } else {
+            self.diagnostics.push(Diagnostic::new(
+                "invalid function name".to_string(),
+                &self.filename,
+                func.start,
+                func.end,
+            ));
+        }
+
+        self.expect(TokenKind::LeftParenth, "'('");
+
+        let mut params: Vec<ASTNode> = vec![];
+
+        while !self.end() && self.peek().kind != TokenKind::RightParenth {
+            params.push(self.parse_param());
+
+            if self.peek().kind == TokenKind::RightParenth {
+                break;
+            }
+
+            self.expect(TokenKind::Comma, "','");
+        }
+
+        self.expect(TokenKind::RightParenth, "')'");
+
+        let mut ret_annotated_type: Option<ASTNode> = None;
+        if self.peek().kind == TokenKind::Arrow {
+            self.next();
+
+            ret_annotated_type = Some(self.parse_typename());
+        }
+
+        let mut body: Option<ASTNode> = None;
+        if self.peek().kind == TokenKind::LeftBrace {
+            body = Some(self.parse_block())
+        }
+
+        let end = self.pos;
+
+        ASTNode::func_def(
+            func,
+            params,
+            ret_annotated_type,
+            body,
+            start,
+            end,
+            self.next_id(),
+        )
+    }
+
+    fn parse_param(&mut self) -> ASTNode {
+        let start = self.pos;
+
+        let param = self.parse_primary();
+
+        match param.kind {
+            ASTKind::Identifier {
+                name: _,
+                symbol_idx: _,
+            } => {}
+            _ => {
+                self.diagnostics.push(Diagnostic::new(
+                    "invalid parameter, must be identifier".to_string(),
+                    &self.filename,
+                    param.start,
+                    param.end,
+                ));
+            }
+        }
+
+        if self.peek().kind != TokenKind::Colon {
+            self.diagnostics.push(Diagnostic::new(
+                "parameters must have annotated type".to_string(),
+                &self.filename,
+                self.peek().start,
+                self.peek().end,
+            ));
+
+            let end = self.pos;
+            ASTNode::func_param(param, ASTNode::error(0, 0, 0), start, end, self.next_id())
+        } else {
+            self.next();
+
+            let annotated_type = self.parse_typename();
+
+            let end = self.pos;
+
+            ASTNode::func_param(param, annotated_type, start, end, self.next_id())
         }
     }
 
@@ -100,14 +206,7 @@ impl Parser {
             type_ = Some(self.parse_typename());
         }
 
-        if let Err(token) = self.expect(TokenKind::Equal) {
-            self.diagnostics.push(Diagnostic::new(
-                format!("expected '=', found {}", token.repr()),
-                &self.filename,
-                self.pos,
-                self.pos + 1,
-            ));
-        }
+        self.expect(TokenKind::Equal, "'='");
 
         let right = self.parse_expr();
         let end = self.pos;
@@ -134,14 +233,7 @@ impl Parser {
             }
         }
 
-        if let Err(token) = self.expect(TokenKind::RightBrace) {
-            self.diagnostics.push(Diagnostic::new(
-                format!("expected '}}', found {}", token.repr()),
-                &self.filename,
-                self.peek().start,
-                self.peek().end,
-            ));
-        }
+        self.expect(TokenKind::RightBrace, "'}'");
 
         block.end = self.pos;
         block

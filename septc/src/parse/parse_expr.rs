@@ -201,24 +201,10 @@ impl Parser {
                     break;
                 }
 
-                if let Err(token) = self.expect(TokenKind::Comma) {
-                    self.diagnostics.push(Diagnostic::new(
-                        format!("expected ',', found {}", token.repr()),
-                        &self.filename,
-                        self.pos,
-                        self.pos + 1,
-                    ));
-                }
+                self.expect(TokenKind::Comma, "','");
             }
 
-            if let Err(token) = self.expect(TokenKind::RightParenth) {
-                self.diagnostics.push(Diagnostic::new(
-                    format!("expected ')', found '{}", token.repr()),
-                    &self.filename,
-                    self.pos,
-                    self.pos + 1,
-                ));
-            }
+            self.expect(TokenKind::RightParenth, "')'");
 
             let end = self.pos;
 
@@ -229,7 +215,7 @@ impl Parser {
     }
 
     /// parses a literal value
-    fn parse_primary(&mut self) -> ASTNode {
+    pub(super) fn parse_primary(&mut self) -> ASTNode {
         let start = self.peek().start;
         let end = self.peek().end;
 
@@ -299,18 +285,7 @@ impl Parser {
 
                 let expr = self.parse_expr();
 
-                match self.expect(TokenKind::RightParenth) {
-                    Ok(_) => {}
-                    Err(token) => {
-                        let d = Diagnostic::new(
-                            format!("expected ')', found {}", token.repr()),
-                            &self.filename,
-                            token.start,
-                            token.end,
-                        );
-                        self.diagnostics.push(d);
-                    }
-                };
+                self.expect(TokenKind::RightParenth, "')'");
 
                 expr
             }
