@@ -14,18 +14,31 @@ impl Symbol {
     }
 }
 
+#[derive(Default)]
+pub enum ScopeKind {
+    #[default]
+    Normal,
+    Function {
+        ret_type: Type,
+    },
+}
+
 /// represents one "block" of variables.
 #[derive(Default)]
 pub struct Scope {
     /// doesn't own the symbol, uses a "pointer" to the symbol on the symbol table, which
     /// in reality is an index
     map: HashMap<String, usize>,
+
+    /// is the current scope pushed from a function or not
+    pub kind: ScopeKind,
 }
 
 impl Scope {
-    pub fn new() -> Self {
+    pub fn new(kind: ScopeKind) -> Self {
         Self {
             map: HashMap::new(),
+            kind,
         }
     }
 
@@ -49,14 +62,15 @@ pub struct ScopeStack {
 
 impl ScopeStack {
     pub fn new() -> Self {
-        let stack: Vec<Scope> = vec![Scope::new()];
+        // insert global scope
+        let stack: Vec<Scope> = vec![Scope::new(ScopeKind::Normal)];
 
         Self { stack }
     }
 
     /// create a new scope when entering a new block
-    pub fn push(&mut self) {
-        self.stack.push(Scope::new());
+    pub fn push(&mut self, kind: ScopeKind) {
+        self.stack.push(Scope::new(kind));
     }
 
     /// deletes the top-most scope when exiting a block
@@ -85,6 +99,17 @@ impl ScopeStack {
                 None => {
                     continue;
                 }
+            }
+        }
+
+        None
+    }
+
+    /// returns the return type of the first function scope found from top down
+    pub fn find_func_scope_ret_type(&self) -> Option<Type> {
+        for scope in self.stack.iter().rev() {
+            if let ScopeKind::Function { ret_type } = &scope.kind {
+                return Some(ret_type.clone());
             }
         }
 

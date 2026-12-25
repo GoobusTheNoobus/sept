@@ -1,12 +1,16 @@
 use crate::{
     ast::{ASTKind, ASTNode},
     diagnostic::Diagnostic,
-    sema::{analysis::Sema, sema_type::Type, symbol::Symbol},
+    sema::{
+        analysis::Sema,
+        sema_type::Type,
+        symbol::{ScopeKind, Symbol},
+    },
 };
 
 impl Sema {
     pub(super) fn annotate_block(&mut self, nodes: &mut [ASTNode], filename: &str) {
-        self.scopes.push();
+        self.scopes.push(ScopeKind::Normal);
         for node in nodes {
             self.annotate_node(node, filename);
         }
@@ -309,6 +313,7 @@ impl Sema {
         }
 
         self.annotate_function_block(
+            &node.resolved_type,
             match body {
                 Some(node) => match &mut node.kind {
                     ASTKind::Block { nodes } => nodes,
@@ -321,13 +326,67 @@ impl Sema {
         );
     }
 
+    pub(super) fn annotate_return_statement(
+        &mut self,
+        node: &mut ASTNode,
+        expr: &mut Option<Box<ASTNode>>,
+        filename: &str,
+    ) {
+        let ret_type = match self.scopes.find_func_scope_ret_type() {
+            None => {
+                self.diagnostics.push(Diagnostic::new(
+                    "return statement outside of function".to_string(),
+                    filename,
+                    node.start,
+                    node.end,
+                ));
+                Type::Nope
+            }
+            Some(ret_type) => ret_type,
+        };
+
+        match expr {
+            Some(expr) => {
+                self.annotate_node(expr, filename);
+                if expr.resolved_type == Type::Nope {
+                    return;
+                }
+
+                if ret_type != Type::Nope && expr.resolved_type != ret_type {
+                    self.diagnostics.push(Diagnostic::new(
+                        format!(
+                            "cannot return '{}' from function of type '{}'",
+                            expr.resolved_type, ret_type
+                        ),
+                        filename,
+                        expr.start,
+                        expr.end,
+                    ));
+                }
+            }
+            None => {
+                if ret_type != Type::Nope && ret_type != Type::VoidType {
+                    self.diagnostics.push(Diagnostic::new(
+                        format!("cannot return nothing from function of type '{}'", ret_type),
+                        filename,
+                        node.start,
+                        node.end,
+                    ));
+                }
+            }
+        }
+    }
+
     fn annotate_function_block(
         &mut self,
+        ret_type: &Type,
         nodes: &mut [ASTNode],
         params: &mut [ASTNode],
         filename: &str,
     ) {
-        self.scopes.push();
+        self.scopes.push(ScopeKind::Function {
+            ret_type: ret_type.clone(),
+        });
         for node in params {
             let (type_, (name, symbol_idx)) = match &mut node.kind {
                 ASTKind::FunctionDefinitionParam { expr, type_: _ } => (

@@ -2,9 +2,6 @@ use crate::sema::sema_type::Type;
 use crate::sema::symbol::{ScopeStack, Symbol};
 use std::collections::HashMap;
 
-mod expressions;
-mod statements;
-
 use crate::{
     ast::{ASTKind, ASTNode, program::ASTProgram},
     diagnostic::Diagnostic,
@@ -12,15 +9,15 @@ use crate::{
 
 #[derive(Default)]
 pub struct Sema {
-    diagnostics: Vec<Diagnostic>,
-    scopes: ScopeStack,
-    symbols: Vec<Symbol>,
+    pub(super) diagnostics: Vec<Diagnostic>,
+    pub(super) scopes: ScopeStack,
+    pub(super) symbols: Vec<Symbol>,
     types: HashMap<String, Type>,
 }
 
 impl Sema {
     pub fn new() -> Self {
-        let mut scopes = ScopeStack::new();
+        let scopes = ScopeStack::new();
         let symbols: Vec<Symbol> = vec![Symbol {
             type_: Type::Function {
                 ret_type: Box::new(Type::VoidType),
@@ -28,7 +25,6 @@ impl Sema {
             },
             constant: true,
         }];
-        scopes.define("println", 0);
 
         Self {
             diagnostics: Vec::new(),
@@ -44,7 +40,7 @@ impl Sema {
         }
     }
 
-    fn lookup_type(&self, name: &str) -> Option<Type> {
+    pub(super) fn lookup_type(&self, name: &str) -> Option<Type> {
         self.types.get(name).cloned()
     }
 
@@ -61,7 +57,7 @@ impl Sema {
         }
     }
 
-    fn annotate_node(&mut self, node: &mut ASTNode, filename: &str) {
+    pub(super) fn annotate_node(&mut self, node: &mut ASTNode, filename: &str) {
         let mut kind = std::mem::replace(&mut node.kind, ASTKind::Error);
 
         match &mut kind {
@@ -120,6 +116,9 @@ impl Sema {
                 body,
                 filename,
             ),
+            ASTKind::ReturnStatement { expr } => {
+                self.annotate_return_statement(node, expr, filename)
+            }
             unsupported => panic!("unsupported ast kind: {:?}", unsupported),
         }
 

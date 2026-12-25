@@ -1,3 +1,6 @@
-func main() -> void {
-  main();
+func fibonacci(n: int) -> int {
+    func get_str() -> string {
+        return "Hello";
+    }
 }
+

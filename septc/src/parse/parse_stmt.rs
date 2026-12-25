@@ -14,6 +14,7 @@ impl Parser {
             TokenKind::KeywordLog => self.parse_log(),
             TokenKind::KeywordVar | TokenKind::KeywordCon => self.parse_var_declaration(),
             TokenKind::LeftBrace => self.parse_block(),
+            TokenKind::KeywordReturn => self.parse_return(),
             _ => {
                 let expr = self.parse_expr();
                 self.expect_semicolon();
@@ -175,6 +176,26 @@ impl Parser {
         self.expect_semicolon();
 
         ASTNode::log(expr, start, end, self.next_id())
+    }
+
+    fn parse_return(&mut self) -> ASTNode {
+        let start = self.pos;
+        println!("{start}");
+
+        self.next();
+
+        if self.peek().kind == TokenKind::Semicolon {
+            let end = self.pos;
+            self.next();
+            return ASTNode::return_stm(None, start, end, self.next_id());
+        }
+
+        let expr = self.parse_expr();
+
+        let end = self.pos;
+        self.expect_semicolon();
+
+        ASTNode::return_stm(Some(expr), start, end, self.next_id())
     }
 
     fn parse_var_declaration(&mut self) -> ASTNode {

@@ -43,6 +43,9 @@ pub enum ASTKind {
         expr: Box<ASTNode>,
         op: TokenKind,
     },
+    ReturnStatement {
+        expr: Option<Box<ASTNode>>,
+    },
     FunctionCall {
         expr: Box<ASTNode>,
         params: Vec<Box<ASTNode>>,

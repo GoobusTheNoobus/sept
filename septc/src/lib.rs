@@ -12,7 +12,10 @@ pub enum EvaluationError {
 pub fn evaluate(source: &str, filename: &str, sema: &mut Sema) -> Result<(), EvaluationError> {
     let mut parser = Parser::new(source, filename);
     let mut ast = match parser.parse() {
-        Ok(ast) => ast,
+        Ok(ast) => {
+            println!("{:#?}", ast);
+            ast
+        }
         Err(diagnostics) => return Err(EvaluationError::CompilationError(diagnostics)),
     };
 

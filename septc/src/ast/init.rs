@@ -198,6 +198,18 @@ impl ASTNode {
         }
     }
 
+    pub fn return_stm(expr: Option<ASTNode>, start: usize, end: usize, node_id: usize) -> Self {
+        Self {
+            kind: ASTKind::ReturnStatement {
+                expr: expr.map(Box::new),
+            },
+            start,
+            end,
+            node_id,
+            resolved_type: Type::Nope,
+        }
+    }
+
     pub fn var_assignment(
         var: ASTNode,
         expr: ASTNode,
