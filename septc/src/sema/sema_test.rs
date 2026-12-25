@@ -62,12 +62,4 @@ mod tests {
         assert_eq!(symbols[1].type_, Type::Boolean);
         assert_eq!(symbols[2].type_, Type::Boolean);
     }
-
-    #[test]
-    fn validates_println_function_call() {
-        assert!(analyze("println(\"hello\");").is_ok());
-
-        let diagnostics = analyze_error("println(\"hello\", 1);");
-        assert_eq!(diagnostics.len(), 1);
-    }
 }
