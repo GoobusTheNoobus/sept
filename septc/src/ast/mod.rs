@@ -1,3 +1,5 @@
+//! abstract syntax tree types and node definitions.
+
 pub mod init;
 pub mod program;
 

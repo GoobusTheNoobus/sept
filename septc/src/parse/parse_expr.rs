@@ -1,22 +1,24 @@
+//! parsing helpers for sept expressions and type names.
+
 use crate::Diagnostic;
 use crate::ast::{ASTKind, ASTNode};
 use crate::parse::parser::Parser;
 use crate::parse::token::TokenKind;
 
 impl Parser {
-    /// parses an expression
+    /// parses an expression, including assignment.
     pub(super) fn parse_expr(&mut self) -> ASTNode {
         // wrapper around the lowest precedence available
         // our parser uses the "recursive decent" approach
         self.parse_assignment()
     }
 
-    // parses an expression but skips parse_assignment
+    /// parses an expression without assignment.
     pub(super) fn parse_expr_no_assignment(&mut self) -> ASTNode {
         self.parse_logical_or()
     }
 
-    /// parses an assignment (like `x = 5`) which btw is an expression
+    /// parses an assignment expression.
     fn parse_assignment(&mut self) -> ASTNode {
         let lhs = self.parse_expr_no_assignment();
 
@@ -48,7 +50,7 @@ impl Parser {
         }
     }
 
-    /// parses logical or ||
+    /// parses logical-or expressions.
     fn parse_logical_or(&mut self) -> ASTNode {
         let mut lhs = self.parse_logical_and();
         let start = lhs.start;
@@ -65,7 +67,7 @@ impl Parser {
         lhs
     }
 
-    /// parses logical and &&
+    /// parses logical-and expressions.
     fn parse_logical_and(&mut self) -> ASTNode {
         let mut lhs = self.parse_equality();
         let start = lhs.start;
@@ -82,7 +84,7 @@ impl Parser {
         lhs
     }
 
-    /// parses equality '==' or '!='
+    /// parses equality expressions.
     fn parse_equality(&mut self) -> ASTNode {
         let mut lhs: ASTNode = self.parse_relational();
         let start = lhs.start;
@@ -102,7 +104,7 @@ impl Parser {
         lhs
     }
 
-    /// parses relational comparison operators, like '>' or '>='
+    /// parses relational expressions.
     fn parse_relational(&mut self) -> ASTNode {
         let mut lhs: ASTNode = self.parse_add();
         let start = lhs.start;
@@ -124,7 +126,7 @@ impl Parser {
         lhs
     }
 
-    /// parses addition and subtraction
+    /// parses additive expressions.
     fn parse_add(&mut self) -> ASTNode {
         let mut lhs = self.parse_multi();
         let start = lhs.start;
@@ -143,7 +145,7 @@ impl Parser {
         lhs
     }
 
-    /// parses multiplication and division
+    /// parses multiplicative expressions.
     fn parse_multi(&mut self) -> ASTNode {
         let mut lhs = self.parse_unary();
         let start = lhs.start;
@@ -162,8 +164,7 @@ impl Parser {
         lhs
     }
 
-    /// parses unary expressions like positive and negative
-    /// for example: -2 is UnaryExpression with - being the operator and 2 being the expression
+    /// parses unary expressions.
     fn parse_unary(&mut self) -> ASTNode {
         if !self.end()
             && (self.peek().kind == TokenKind::Plus
@@ -181,7 +182,7 @@ impl Parser {
         }
     }
 
-    /// parses a postfix expression, like function calls
+    /// parses postfix expressions.
     fn parse_postfix(&mut self) -> ASTNode {
         let mut expr = self.parse_primary();
 
@@ -214,7 +215,7 @@ impl Parser {
         expr
     }
 
-    /// parses a literal value
+    /// parses primary expressions.
     pub(super) fn parse_primary(&mut self) -> ASTNode {
         let start = self.peek().start;
         let end = self.peek().end;
@@ -304,6 +305,7 @@ impl Parser {
         }
     }
 
+    /// parses an annotated type name.
     pub(super) fn parse_typename(&mut self) -> ASTNode {
         let token = self.peek();
 

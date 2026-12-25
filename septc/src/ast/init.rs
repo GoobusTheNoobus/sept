@@ -1,3 +1,5 @@
+//! constructors for creating typed AST nodes.
+
 use super::{ASTKind, ASTNode};
 use crate::parse::token::TokenKind;
 use crate::sema::sema_type::Type;
@@ -5,6 +7,7 @@ use crate::sema::sema_type::Type;
 // each constructor is meant for one ASTKind
 
 impl ASTNode {
+    /// creates an integer AST node.
     pub fn int(value: i32, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::Integer { value },
@@ -15,6 +18,7 @@ impl ASTNode {
         }
     }
 
+    /// creates a floating-point AST node.
     pub fn float(value: f64, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::Float { value },
@@ -25,6 +29,7 @@ impl ASTNode {
         }
     }
 
+    /// creates a string AST node.
     pub fn string(value: &str, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::String {
@@ -37,6 +42,7 @@ impl ASTNode {
         }
     }
 
+    /// creates a boolean AST node.
     pub fn boolean(value: bool, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::Boolean { value },
@@ -47,6 +53,7 @@ impl ASTNode {
         }
     }
 
+    /// creates a log statement AST node.
     pub fn log(expr: ASTNode, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::LogStatement {
@@ -59,6 +66,7 @@ impl ASTNode {
         }
     }
 
+    /// creates a function call AST node.
     pub fn func_call(
         expr: ASTNode,
         params: Vec<ASTNode>,
@@ -78,6 +86,7 @@ impl ASTNode {
         }
     }
 
+    /// creates a conditional AST node.
     pub fn conditional(
         condition: ASTNode,
         if_block: ASTNode,
@@ -99,6 +108,7 @@ impl ASTNode {
         }
     }
 
+    /// creates a while-loop AST node.
     pub fn while_loop(
         condition: ASTNode,
         block: ASTNode,
@@ -118,6 +128,7 @@ impl ASTNode {
         }
     }
 
+    /// creates a binary expression AST node.
     pub fn binary(
         lhs: ASTNode,
         rhs: ASTNode,
@@ -139,6 +150,7 @@ impl ASTNode {
         }
     }
 
+    /// creates a unary expression AST node.
     pub fn unary(expr: ASTNode, op: TokenKind, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::UnaryExpression {
@@ -152,6 +164,7 @@ impl ASTNode {
         }
     }
 
+    /// creates an identifier AST node.
     pub fn identifier(name: &str, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::Identifier {
@@ -165,6 +178,7 @@ impl ASTNode {
         }
     }
 
+    /// creates an empty block AST node.
     pub fn block(start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::Block { nodes: Vec::new() },
@@ -175,6 +189,7 @@ impl ASTNode {
         }
     }
 
+    /// creates a variable declaration AST node.
     pub fn var_declaration(
         var: ASTNode,
         type_: Option<ASTNode>,
@@ -198,6 +213,7 @@ impl ASTNode {
         }
     }
 
+    /// creates a return statement AST node.
     pub fn return_stm(expr: Option<ASTNode>, start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::ReturnStatement {
@@ -210,6 +226,7 @@ impl ASTNode {
         }
     }
 
+    /// creates a variable assignment AST node.
     pub fn var_assignment(
         var: ASTNode,
         expr: ASTNode,
@@ -229,6 +246,7 @@ impl ASTNode {
         }
     }
 
+    /// creates a function definition AST node.
     pub fn func_def(
         expr: ASTNode,
         params: Vec<ASTNode>,
@@ -253,6 +271,7 @@ impl ASTNode {
         }
     }
 
+    /// creates a function parameter AST node.
     pub fn func_param(
         expr: ASTNode,
         type_: ASTNode,
@@ -272,6 +291,7 @@ impl ASTNode {
         }
     }
 
+    /// creates an error AST node.
     pub fn error(start: usize, end: usize, node_id: usize) -> Self {
         Self {
             kind: ASTKind::Error,

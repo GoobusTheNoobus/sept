@@ -1,3 +1,5 @@
+//! symbol table and lexical scope representation.
+
 use crate::sema::sema_type::Type;
 use std::collections::HashMap;
 
@@ -9,6 +11,7 @@ pub struct Symbol {
 }
 
 impl Symbol {
+    /// creates a symbol with a type and mutability flag.
     pub fn new(type_: Type, constant: bool) -> Self {
         Self { type_, constant }
     }
@@ -35,6 +38,7 @@ pub struct Scope {
 }
 
 impl Scope {
+    /// creates a scope of the specified kind.
     pub fn new(kind: ScopeKind) -> Self {
         Self {
             map: HashMap::new(),
@@ -61,6 +65,7 @@ pub struct ScopeStack {
 }
 
 impl ScopeStack {
+    /// creates a stack containing the global scope.
     pub fn new() -> Self {
         // insert global scope
         let stack: Vec<Scope> = vec![Scope::new(ScopeKind::Normal)];
@@ -68,27 +73,27 @@ impl ScopeStack {
         Self { stack }
     }
 
-    /// create a new scope when entering a new block
+    /// pushes a new lexical scope.
     pub fn push(&mut self, kind: ScopeKind) {
         self.stack.push(Scope::new(kind));
     }
 
-    /// deletes the top-most scope when exiting a block
+    /// pops the innermost lexical scope.
     pub fn pop(&mut self) {
         self.stack.pop();
     }
 
-    /// defines a symbol in the current (top-most) scope.
+    /// defines a symbol in the innermost scope.
     pub fn define(&mut self, name: &str, symbol_idx: usize) {
         self.stack.last_mut().unwrap().define(name, symbol_idx);
     }
 
-    /// looks up a variable in the top-most (current) scope
+    /// looks up a symbol in the innermost scope.
     pub fn lookup_top_scope(&self, name: &str) -> Option<usize> {
         self.stack.last().unwrap().lookup(name)
     }
 
-    /// looks up a variable in the entire scope stack, starting from the current to the outer-most,
+    /// looks up a symbol through all nested scopes.
     /// since local variables shadow more global ones. returns the index on the symbol table.
     pub fn lookup_all_scopes(&self, name: &str) -> Option<usize> {
         for scope in self.stack.iter().rev() {
@@ -105,7 +110,7 @@ impl ScopeStack {
         None
     }
 
-    /// returns the return type of the first function scope found from top down
+    /// finds the nearest enclosing function return type.
     pub fn find_func_scope_ret_type(&self) -> Option<Type> {
         for scope in self.stack.iter().rev() {
             if let ScopeKind::Function { ret_type } = &scope.kind {

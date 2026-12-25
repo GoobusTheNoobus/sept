@@ -1,3 +1,8 @@
+//! parser module
+//!
+//! provides parsing functionalities, like lexers, parsers, and tokens, as well as their
+//! implementations and utilities
+
 pub mod lexer;
 pub mod lexer_test;
 pub mod parse_expr;

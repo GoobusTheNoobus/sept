@@ -1,3 +1,5 @@
+//! recursive-descent parser for constructing sept ast programs.
+
 use crate::ast::program::ASTProgram;
 use crate::diagnostic::Diagnostic;
 use crate::parse::{
@@ -18,6 +20,7 @@ pub struct Parser {
 }
 
 impl Parser {
+    /// creates a parser for source text and filename.
     pub fn new(source: &str, filename: &str) -> Self {
         let mut lexer = Lexer::new(source, filename);
         match lexer.lex() {
@@ -40,6 +43,7 @@ impl Parser {
         }
     }
 
+    /// parses the complete source into an ast program.
     pub fn parse(&mut self) -> Result<ASTProgram, Vec<Diagnostic>> {
         if !self.diagnostics.is_empty() {
             return Err(std::mem::take(&mut self.diagnostics));
@@ -60,20 +64,18 @@ impl Parser {
         Ok(ast)
     }
 
-    /// makes sure each node gets a unique node id, which allows for
-    /// references to that node to use the id, without Rust forcing you to
-    /// define limetimes
+    /// returns the next ast node identifier.
     pub(super) fn next_id(&mut self) -> usize {
         self.current_node_id += 1;
         self.current_node_id - 1
     }
 
-    /// detects if the cursor is at the end of the list of tokens
+    /// reports whether the token stream is exhausted.
     pub(super) fn end(&self) -> bool {
         self.peek().kind == TokenKind::EndOfFile
     }
 
-    /// gets a copy of the current token
+    /// peeks at the current token.
     pub(super) fn peek(&self) -> Token {
         if self.pos >= self.tokens.len() - 1 {
             // return end of file
@@ -83,7 +85,7 @@ impl Parser {
         self.tokens[self.pos].clone()
     }
 
-    /// gets a copy of the token offset away from the current token
+    /// peeks at a token relative to the current position.
     #[allow(dead_code)]
     pub(super) fn peek_offset(&self, offset: usize) -> Token {
         if self.pos + offset > self.tokens.len() - 1 {
@@ -94,25 +96,24 @@ impl Parser {
         self.tokens[self.pos + offset].clone()
     }
 
-    /// expect a semicolon
+    /// reports a diagnostic if a semicolon is missing.
     pub(super) fn expect_semicolon(&mut self) {
         self.expect(TokenKind::Semicolon, "';'");
     }
 
-    /// advances by 1 and gets the old token
+    /// consumes and returns the current token.
     pub(super) fn next(&mut self) -> Token {
         self.pos += 1;
         self.tokens[self.pos - 1].clone()
     }
 
-    /// advances by multiple slots
+    /// consumes multiple tokens starting at the cursor.
     #[allow(dead_code)]
     pub(super) fn next_multiple(&mut self, offset: usize) {
         self.pos += offset;
     }
 
-    /// expects a token of a certain kind, and consumes it
-    /// if not found, pushes a diagnostic
+    /// requires a token of the specified kind and text.
     pub(super) fn expect(&mut self, kind: TokenKind, text: &str) {
         if self.peek().kind == kind {
             self.next();

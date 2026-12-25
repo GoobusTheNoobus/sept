@@ -1,3 +1,5 @@
+//! tests for parsing sept source into ast programs.
+
 #[cfg(test)]
 mod tests {
     use crate::Diagnostic;
@@ -6,10 +8,12 @@ mod tests {
     use crate::parse::parser::Parser;
     use crate::parse::token::TokenKind;
 
+    /// parses source text into an ast program.
     fn parse(source: &str) -> Result<ASTProgram, Vec<Diagnostic>> {
         Parser::new(source, "test.sept").parse()
     }
 
+    /// tests annotated variable declarations.
     #[test]
     fn parses_variable_declaration_with_type_annotation() {
         let ast = parse("con answer: int = 42;").unwrap();
@@ -40,6 +44,7 @@ mod tests {
         }
     }
 
+    /// tests assignment expressions.
     #[test]
     fn parses_assignment_expression() {
         let ast = parse("x = y + 2;").unwrap();
@@ -57,6 +62,7 @@ mod tests {
         }
     }
 
+    /// tests expression precedence.
     #[test]
     fn parses_expression_precedence() {
         let ast = parse("1 + 2 * 3;").unwrap();
@@ -77,6 +83,7 @@ mod tests {
         }
     }
 
+    /// tests conditional statements and blocks.
     #[test]
     fn parses_if_else_and_block() {
         let ast = parse("if true { log 1; } else { log 2; }").unwrap();
@@ -98,6 +105,7 @@ mod tests {
         }
     }
 
+    /// tests function-call parameter parsing.
     #[test]
     fn parses_function_call_parameters() {
         let ast = parse("println(\"hello\", 3);").unwrap();
@@ -113,6 +121,7 @@ mod tests {
         }
     }
 
+    /// tests missing-semicolon diagnostics.
     #[test]
     fn reports_missing_semicolon() {
         let diagnostics = parse("var x = 1").unwrap_err();

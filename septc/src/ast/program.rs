@@ -1,3 +1,5 @@
+//! ast program container and construction utilities.
+
 use super::ASTNode;
 
 #[derive(Debug, Clone, Default)]
@@ -8,6 +10,7 @@ pub struct ASTProgram {
 }
 
 impl ASTProgram {
+    /// creates an empty AST program for a source file.
     pub fn new(filename: &str, source: &str) -> Self {
         Self {
             nodes: Vec::new(),

@@ -1,27 +1,33 @@
+//! semantic analysis helpers for expressions.
+
 use crate::{
     ast::{ASTKind, ASTNode},
-    diagnostic::Diagnostic,
     parse::token::TokenKind,
     sema::{analysis::Sema, sema_type::Type},
 };
 
 impl Sema {
+    /// annotates an integer literal.
     pub(super) fn annotate_integer(&mut self, node: &mut ASTNode) {
         node.resolved_type = Type::Integer;
     }
 
+    /// annotates a floating-point literal.
     pub(super) fn annotate_float(&mut self, node: &mut ASTNode) {
         node.resolved_type = Type::Float;
     }
 
+    /// annotates a boolean literal.
     pub(super) fn annotate_boolean(&mut self, node: &mut ASTNode) {
         node.resolved_type = Type::Boolean;
     }
 
+    /// annotates a string literal.
     pub(super) fn annotate_string(&mut self, node: &mut ASTNode) {
         node.resolved_type = Type::String;
     }
 
+    /// resolves an identifier to a symbol or reports an error.
     pub(super) fn annotate_identifier(
         &mut self,
         node: &mut ASTNode,
@@ -30,25 +36,26 @@ impl Sema {
         filename: &str,
     ) {
         if let Some(type_) = self.lookup_type(name) {
-            self.diagnostics.push(Diagnostic::new(
+            self.report_error(
                 format!("expected value, found type '{}'", type_),
                 filename,
                 node.start,
                 node.end,
-            ));
+            );
         } else if let Some(lookup_idx) = self.scopes.lookup_all_scopes(name) {
             node.resolved_type = self.symbols[lookup_idx].type_.clone();
             *symbol_idx = Some(lookup_idx);
         } else {
-            self.diagnostics.push(Diagnostic::new(
+            self.report_error(
                 format!("unknown symbol '{}'", name),
                 filename,
                 node.start,
                 node.end,
-            ));
+            );
         }
     }
 
+    /// annotates a binary expression and validates its operands.
     pub(super) fn annotate_binary_expression(
         &mut self,
         node: &mut ASTNode,
@@ -86,12 +93,7 @@ impl Sema {
                     _ => false,
                 }
             {
-                self.diagnostics.push(Diagnostic::new(
-                    "cannot divide by 0".to_string(),
-                    filename,
-                    node.start,
-                    node.end,
-                ));
+                self.report_error("cannot divide by 0", filename, node.start, node.end);
             }
             return;
         }
@@ -127,7 +129,7 @@ impl Sema {
             return;
         }
 
-        self.diagnostics.push(Diagnostic::new(
+        self.report_error(
             format!(
                 "unsupported binary expression '{}' for operands '{}' and '{}'",
                 op.as_operator_string(),
@@ -137,9 +139,10 @@ impl Sema {
             filename,
             node.start,
             node.end,
-        ));
+        );
     }
 
+    /// annotates a unary expression and validates its operand.
     pub(super) fn annotate_unary_expression(
         &mut self,
         node: &mut ASTNode,
@@ -161,7 +164,7 @@ impl Sema {
             return;
         }
 
-        self.diagnostics.push(Diagnostic::new(
+        self.report_error(
             format!(
                 "unsupported unary expression '{}', of operand '{}'",
                 op.as_operator_string(),
@@ -170,9 +173,10 @@ impl Sema {
             filename,
             node.start,
             node.end,
-        ));
+        );
     }
 
+    /// validates and annotates a function call.
     pub(super) fn annotate_function_call(
         &mut self,
         node: &mut ASTNode,
@@ -192,12 +196,12 @@ impl Sema {
                 param_type,
             } => (ret_type, param_type),
             _ => {
-                self.diagnostics.push(Diagnostic::new(
+                self.report_error(
                     format!("value of type '{}' cannot be called", expr.resolved_type),
                     filename,
                     expr.start,
                     expr.end,
-                ));
+                );
                 return;
             }
         };
@@ -205,7 +209,7 @@ impl Sema {
         node.resolved_type = (**function_ret).clone();
 
         if params.len() != function_param.len() {
-            self.diagnostics.push(Diagnostic::new(
+            self.report_error(
                 format!(
                     "expected {} parameters, found {}",
                     function_param.len(),
@@ -214,7 +218,7 @@ impl Sema {
                 filename,
                 expr.start,
                 expr.end,
-            ));
+            );
             return;
         }
 
@@ -227,7 +231,7 @@ impl Sema {
             }
 
             if param_type != function_param[index] {
-                self.diagnostics.push(Diagnostic::new(
+                self.report_error(
                     format!(
                         "cannot assign '{}' to parameter of type '{}'",
                         param_type, function_param[index]
@@ -235,7 +239,7 @@ impl Sema {
                     filename,
                     param.start,
                     param.end,
-                ));
+                );
             }
         }
     }

@@ -1,3 +1,5 @@
+//! command-line entry point for the sept compiler.
+
 use std::{fs, process::ExitCode};
 
 use septc::{
@@ -6,6 +8,7 @@ use septc::{
     sema::analysis::Sema,
 };
 
+/// runs the compiler command-line interface.
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
 

@@ -1,9 +1,14 @@
+//! tests for lexical analysis behavior.
+//!
+//! verifies that the basic functions of the lexer functions correctly
+
 #[cfg(test)]
 mod tests {
     use crate::Diagnostic;
     use crate::parse::lexer::Lexer;
     use crate::parse::token::{Token, TokenKind};
 
+    /// lexes source text and returns tokens or diagnostics.
     fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
         Lexer::new(source, "test.sept").lex()
     }
@@ -61,6 +66,7 @@ mod tests {
         assert_eq!(diagnostics.len(), 1);
     }
 
+    /// Tests unterminated-string diagnostics.
     #[test]
     fn reports_unterminated_string() {
         let diagnostics = lex("\"unterminated").unwrap_err();

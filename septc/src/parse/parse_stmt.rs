@@ -1,3 +1,5 @@
+//! parsing helpers for sept statements and declarations.
+
 use crate::Diagnostic;
 use crate::ast::ASTKind::Identifier;
 use crate::ast::{ASTKind, ASTNode};
@@ -5,7 +7,7 @@ use crate::parse::parser::Parser;
 use crate::parse::token::TokenKind;
 
 impl Parser {
-    /// parses a statement, falls back to parsing expression
+    /// parses a statement at the current token.
     pub(super) fn parse_statement(&mut self) -> ASTNode {
         match self.peek().kind {
             TokenKind::KeywordFunc => self.parse_func(),
@@ -23,6 +25,7 @@ impl Parser {
         }
     }
 
+    /// parses a function definition.
     fn parse_func(&mut self) -> ASTNode {
         let start = self.pos;
 
@@ -88,6 +91,7 @@ impl Parser {
         )
     }
 
+    /// parses a function parameter.
     fn parse_param(&mut self) -> ASTNode {
         let start = self.pos;
 
@@ -129,6 +133,7 @@ impl Parser {
         }
     }
 
+    /// parses a while-loop statement.
     fn parse_while(&mut self) -> ASTNode {
         let start = self.pos;
 
@@ -143,6 +148,7 @@ impl Parser {
         ASTNode::while_loop(expr, block, start, end, self.next_id())
     }
 
+    /// parses a conditional statement.
     fn parse_if(&mut self) -> ASTNode {
         let start = self.pos;
         // consume 'if'
@@ -164,6 +170,7 @@ impl Parser {
         ASTNode::conditional(expr, block, else_block, start, end, self.next_id())
     }
 
+    /// parses a log statement.
     fn parse_log(&mut self) -> ASTNode {
         let start = self.pos;
 
@@ -178,6 +185,7 @@ impl Parser {
         ASTNode::log(expr, start, end, self.next_id())
     }
 
+    /// parses a return statement.
     fn parse_return(&mut self) -> ASTNode {
         let start = self.peek().start;
 
@@ -197,6 +205,7 @@ impl Parser {
         ASTNode::return_stm(Some(expr), start, end, self.next_id())
     }
 
+    /// parses a variable declaration.
     fn parse_var_declaration(&mut self) -> ASTNode {
         let start = self.pos;
         let constant = self.peek().kind == TokenKind::KeywordCon;
@@ -238,6 +247,7 @@ impl Parser {
         ASTNode::var_declaration(left, type_, right, constant, start, end, self.next_id())
     }
 
+    /// parses a block of statements.
     fn parse_block(&mut self) -> ASTNode {
         // we don't know the end yet
         let mut block = ASTNode::block(self.pos, 0, self.next_id());

@@ -1,3 +1,5 @@
+//! public library interface for parsing and evaluating sept source.
+
 use crate::{diagnostic::Diagnostic, parse::parser::Parser, sema::analysis::Sema};
 
 pub mod ast;
@@ -9,6 +11,7 @@ pub enum EvaluationError {
     CompilationError(Vec<Diagnostic>),
 }
 
+/// parses, semantically analyzes, and evaluates sept source code.
 pub fn evaluate(source: &str, filename: &str, sema: &mut Sema) -> Result<(), EvaluationError> {
     let mut parser = Parser::new(source, filename);
     let mut ast = match parser.parse() {

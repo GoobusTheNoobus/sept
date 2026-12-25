@@ -1,3 +1,5 @@
+//! token kinds and token values used by the lexer and parser
+
 /// enum for what kind a token is parsed is
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum TokenKind {
@@ -45,7 +47,7 @@ pub enum TokenKind {
 }
 
 impl TokenKind {
-    /// gets the operator representation if the token is an operator
+    /// returns the source spelling for operator token kinds.
     pub fn as_operator_string(&self) -> String {
         match &self {
             Self::AndAnd => "&&".to_string(),
@@ -78,6 +80,7 @@ pub struct Token {
 }
 
 impl Token {
+    /// creates a token at the given source range.
     pub fn new(text: &str, start: usize, end: usize, kind: TokenKind) -> Self {
         Self {
             text: String::from(text),
@@ -87,7 +90,7 @@ impl Token {
         }
     }
 
-    /// gets the debugging representation for error reporting
+    /// formats a token for diagnostics and debugging.
     pub fn repr(&self) -> String {
         if self.kind == TokenKind::EndOfFile {
             "EOF".to_string()

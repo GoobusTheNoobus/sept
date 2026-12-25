@@ -1,3 +1,5 @@
+//! compiler diagnostics and formatted cli error reporting.
+
 use std::cmp::{max, min};
 
 pub const RED: &str = "\x1b[31m";
@@ -16,6 +18,7 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
+    /// creates a diagnostic at the given source range.
     pub fn new(message: String, filename: &str, start: usize, end: usize) -> Self {
         Self {
             message,
@@ -26,16 +29,19 @@ impl Diagnostic {
     }
 }
 
+/// reports an invalid command-line invocation.
 pub fn report_cli_error(message: &str) {
     println!("{BOLD}{RED}error{RESET}: {BLUE}{message}{RESET}");
 }
 
+/// reports all compilation diagnostics for a source file.
 pub fn report_compilation_error(diagnostics: &[Diagnostic], source: &str) {
     for d in diagnostics {
         emit_diagnostic(&d.message, &d.filename, d.start, d.end, source);
     }
 }
 
+/// emits one formatted diagnostic and its source location.
 fn emit_diagnostic(message: &str, filename: &str, start: usize, end: usize, source: &str) {
     let (start_row, start_col) = get_location(source, start);
     let clamped_end = max(
@@ -52,6 +58,7 @@ fn emit_diagnostic(message: &str, filename: &str, start: usize, end: usize, sour
     println!();
 }
 
+/// prints the source lines surrounding a diagnostic.
 fn print_error_site(source: &str, start_row: usize, end_row: usize, total_lines: usize) {
     if source.is_empty() {
         return;
@@ -75,6 +82,7 @@ fn print_error_site(source: &str, start_row: usize, end_row: usize, total_lines:
     }
 }
 
+/// converts a byte offset into a one-based row and column.
 fn get_location(source: &str, location: usize) -> (usize, usize) {
     let clamped = min(location, source.len());
     let mut row = 1;
@@ -95,6 +103,7 @@ fn get_location(source: &str, location: usize) -> (usize, usize) {
     (row, col)
 }
 
+/// picks a suitably dramatic compiler error message.
 pub fn pick_random_ragebait_message() -> &'static str {
     let messages = [
         "never code again",

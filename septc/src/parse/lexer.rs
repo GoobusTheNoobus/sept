@@ -1,17 +1,23 @@
+//! provides lexical analysis for sept compiler
+//!
+//! turns a raw string into a list of tokens
+//! reports diagnostics and collects them at the end
+
 use crate::Diagnostic;
 use crate::parse::token::{Token, TokenKind};
 
-/// component for tokenizing raw source code
+/// lexical state, contains a cursor and a `Vec` of bytes, which is easy for indexing, as well as a
+/// cursor for the current character in the `Vec`
 pub struct Lexer {
     text: Vec<char>,
     pos: usize,
     diagnostics: Vec<Diagnostic>,
     tokens: Vec<Token>,
-
     filename: String,
 }
 
 impl Lexer {
+    /// creates a lexer for source text and filename.
     pub fn new(text: &str, filename: &str) -> Self {
         Self {
             text: text.chars().collect(),
@@ -22,6 +28,9 @@ impl Lexer {
         }
     }
 
+    /// lexes the complete source into tokens.
+    ///
+    /// returns a result of a `Vec` of tokens, or a `Vec` of diagnostics if there were any errors
     pub fn lex(&mut self) -> Result<Vec<Token>, Vec<Diagnostic>> {
         while !self.end() {
             if self.peek().is_whitespace() {
@@ -64,7 +73,7 @@ impl Lexer {
         Ok(std::mem::take(&mut self.tokens))
     }
 
-    /// tries to lex a number literal - if it is a number, lex and return true, otherwise exit and
+    /// tries to lex a numeric literal - if it is a number, lex and return true, otherwise exit and
     /// return false.
     fn try_lex_num(&mut self) -> bool {
         // isn't a number
@@ -110,7 +119,7 @@ impl Lexer {
         true
     }
 
-    /// tries to lex a symbol (operator and stuff), and if it is a symbol, lex and returns true, otherwise return
+    /// tries to lex a punctuation or operator symbol - if it is a symbol, lex and returns true, otherwise return
     /// false
     fn try_lex_symbol(&mut self) -> bool {
         match self.peek() {
@@ -322,7 +331,7 @@ impl Lexer {
         }
     }
 
-    /// tries to lex a word (identifier or keyword), lex the word and returns true if successful,
+    /// tries to lex a keyword or identifier word - if successful, lex the word and returns true,
     /// returns false if not.
     fn try_lex_word(&mut self) -> bool {
         // isn't a identifier
@@ -440,29 +449,29 @@ impl Lexer {
         true
     }
 
-    /// skips a single line comment //
+    /// skips a line comment.
     fn skip_commment(&mut self) {
         while !self.end() && self.peek() != '\n' {
             self.next();
         }
     }
 
-    /// detects if the cursor is at the end of the text stream
+    /// reports whether the lexer has reached the source end.
     fn end(&self) -> bool {
         self.pos >= self.text.len()
     }
 
-    /// gets the current character pointed to by the cursor
+    /// peeks at the current character.
     fn peek(&self) -> char {
         self.text.get(self.pos).copied().unwrap_or('\0')
     }
 
-    /// gets the character pointed by the cursor moved forward by an offset
+    /// peeks at a character relative to the cursor.
     fn peek_offset(&self, offset: usize) -> char {
         self.text.get(self.pos + offset).copied().unwrap_or('\0')
     }
 
-    /// advances and returns the character at the old position
+    /// consumes and returns the current character.
     fn next(&mut self) -> char {
         let cur = self.peek();
         self.pos += 1;
@@ -470,77 +479,9 @@ impl Lexer {
         cur
     }
 
-    /// advances multiple spots
+    /// consumes multiple characters starting at the cursor.
     #[allow(dead_code)]
     fn next_multiple(&mut self, offset: usize) {
         self.pos += offset;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
-        Lexer::new(source, "test.sept").lex()
-    }
-
-    #[test]
-    fn lexes_literals_keywords_and_operators() {
-        let tokens = lex("var count: int = 42; log count + 1.5;").unwrap();
-        let kinds: Vec<TokenKind> = tokens.iter().map(|token| token.kind).collect();
-
-        assert_eq!(
-            kinds,
-            vec![
-                TokenKind::KeywordVar,
-                TokenKind::Identifier,
-                TokenKind::Colon,
-                TokenKind::Identifier,
-                TokenKind::Equal,
-                TokenKind::Integer,
-                TokenKind::Semicolon,
-                TokenKind::KeywordLog,
-                TokenKind::Identifier,
-                TokenKind::Plus,
-                TokenKind::Float,
-                TokenKind::Semicolon,
-                TokenKind::EndOfFile,
-            ]
-        );
-    }
-
-    #[test]
-    fn lexes_strings_with_escape_sequences() {
-        let tokens = lex(r#"log "hello\nworld \\ \"sept\"";"#).unwrap();
-        let string = tokens
-            .iter()
-            .find(|token| token.kind == TokenKind::String)
-            .unwrap();
-
-        assert_eq!(string.text, "hello\nworld \\ \"sept\"");
-    }
-
-    #[test]
-    fn skips_line_comments_and_whitespace() {
-        let tokens = lex("  var // comment\n x = true;").unwrap();
-
-        assert_eq!(tokens[0].kind, TokenKind::KeywordVar);
-        assert_eq!(tokens[1].kind, TokenKind::Identifier);
-        assert_eq!(tokens[1].text, "x");
-        assert_eq!(tokens[2].kind, TokenKind::Equal);
-        assert_eq!(tokens[3].kind, TokenKind::Boolean);
-    }
-
-    #[test]
-    fn reports_too_many_decimal_dots() {
-        let diagnostics = lex("1.2.3").unwrap_err();
-        assert_eq!(diagnostics.len(), 1);
-    }
-
-    #[test]
-    fn reports_unterminated_string() {
-        let diagnostics = lex("\"unterminated").unwrap_err();
-        assert!(!diagnostics.is_empty());
     }
 }

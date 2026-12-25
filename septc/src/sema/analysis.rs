@@ -1,3 +1,5 @@
+//! core semantic analysis state and ast dispatch.
+
 use crate::sema::sema_type::Type;
 use crate::sema::symbol::{ScopeStack, Symbol};
 use std::collections::HashMap;
@@ -16,6 +18,7 @@ pub struct Sema {
 }
 
 impl Sema {
+    /// creates a semantic analyzer with built-in types and scopes.
     pub fn new() -> Self {
         let scopes = ScopeStack::new();
         let symbols: Vec<Symbol> = vec![Symbol {
@@ -40,11 +43,24 @@ impl Sema {
         }
     }
 
+    /// reports a semantic error at a source range.
+    pub(super) fn report_error(
+        &mut self,
+        message: impl Into<String>,
+        filename: &str,
+        start: usize,
+        end: usize,
+    ) {
+        self.diagnostics
+            .push(Diagnostic::new(message.into(), filename, start, end));
+    }
+
+    /// resolves a built-in type name.
     pub(super) fn lookup_type(&self, name: &str) -> Option<Type> {
         self.types.get(name).cloned()
     }
 
-    /// Annotates the AST with resolved types and reports semantic errors.
+    /// annotates the ast with resolved types and reports semantic errors.
     pub fn annotate(&mut self, program: &mut ASTProgram) -> Result<Vec<Symbol>, Vec<Diagnostic>> {
         for node in &mut program.nodes {
             self.annotate_node(node, &program.filename);
@@ -57,6 +73,7 @@ impl Sema {
         }
     }
 
+    /// dispatches semantic annotation for one ast node.
     pub(super) fn annotate_node(&mut self, node: &mut ASTNode, filename: &str) {
         let mut kind = std::mem::replace(&mut node.kind, ASTKind::Error);
 

@@ -1,3 +1,5 @@
+//! representation and formatting of sept types.
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Type {
     Nope,
@@ -15,6 +17,7 @@ pub enum Type {
 }
 
 impl std::fmt::Display for Type {
+    /// formats a Sept type for source diagnostics.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Nope => {
