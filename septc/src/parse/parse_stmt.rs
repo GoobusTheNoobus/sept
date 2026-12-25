@@ -70,7 +70,9 @@ impl Parser {
         let mut body: Option<ASTNode> = None;
         if self.peek().kind == TokenKind::LeftBrace {
             body = Some(self.parse_block())
-        }
+        } /*else {
+        self.expect_semicolon();
+        }*/
 
         let end = self.pos;
 

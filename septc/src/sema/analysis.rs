@@ -1,12 +1,13 @@
-use crate::parse::parser::Parser;
 use crate::sema::sema_type::Type;
 use crate::sema::symbol::{ScopeStack, Symbol};
 use std::collections::HashMap;
 
+mod expressions;
+mod statements;
+
 use crate::{
     ast::{ASTKind, ASTNode, program::ASTProgram},
     diagnostic::Diagnostic,
-    parse::token::TokenKind,
 };
 
 #[derive(Default)]
@@ -47,8 +48,7 @@ impl Sema {
         self.types.get(name).cloned()
     }
 
-    /// annotates the ast with stuff like resolved types and finding name errors before
-    /// runtime
+    /// Annotates the AST with resolved types and reports semantic errors.
     pub fn annotate(&mut self, program: &mut ASTProgram) -> Result<Vec<Symbol>, Vec<Diagnostic>> {
         for node in &mut program.nodes {
             self.annotate_node(node, &program.filename);
@@ -62,529 +62,67 @@ impl Sema {
     }
 
     fn annotate_node(&mut self, node: &mut ASTNode, filename: &str) {
-        match &mut node.kind {
-            ASTKind::Integer { value: _ } => {
-                node.resolved_type = Type::Integer;
-            }
-            ASTKind::Float { value: _ } => {
-                node.resolved_type = Type::Float;
-            }
-            ASTKind::Boolean { value: _ } => {
-                node.resolved_type = Type::Boolean;
-            }
-            ASTKind::String { value: _ } => {
-                node.resolved_type = Type::String;
-            }
+        let mut kind = std::mem::replace(&mut node.kind, ASTKind::Error);
+
+        match &mut kind {
+            ASTKind::Integer { .. } => self.annotate_integer(node),
+            ASTKind::Float { .. } => self.annotate_float(node),
+            ASTKind::Boolean { .. } => self.annotate_boolean(node),
+            ASTKind::String { .. } => self.annotate_string(node),
             ASTKind::Identifier { name, symbol_idx } => {
-                if let Some(type_) = self.lookup_type(name) {
-                    self.diagnostics.push(Diagnostic::new(
-                        format!("expected value, found type '{}'", type_),
-                        filename,
-                        node.start,
-                        node.end,
-                    ));
-                } else if let Some(lookup_idx) = self.scopes.lookup_all_scopes(name) {
-                    node.resolved_type = self.symbols[lookup_idx].type_.clone();
-                    *symbol_idx = Some(lookup_idx);
-                } else {
-                    self.diagnostics.push(Diagnostic::new(
-                        format!("unknown symbol '{}'", name),
-                        filename,
-                        node.start,
-                        node.end,
-                    ));
-                }
+                self.annotate_identifier(node, name, symbol_idx, filename)
             }
             ASTKind::BinaryExpression { lhs, rhs, op } => {
-                self.annotate_node(&mut *lhs, filename);
-                self.annotate_node(&mut *rhs, filename);
-
-                if lhs.resolved_type == Type::Nope || rhs.resolved_type == Type::Nope {
-                    return;
-                }
-
-                let is_arith_op = *op == TokenKind::Plus
-                    || *op == TokenKind::Minus
-                    || *op == TokenKind::Star
-                    || *op == TokenKind::Slash;
-
-                let is_numeric = (lhs.resolved_type == Type::Integer
-                    || lhs.resolved_type == Type::Float)
-                    && (rhs.resolved_type == Type::Integer || rhs.resolved_type == Type::Float);
-
-                if is_numeric && is_arith_op {
-                    node.resolved_type =
-                        if lhs.resolved_type == Type::Float && rhs.resolved_type == Type::Float {
-                            Type::Float
-                        } else {
-                            Type::Integer
-                        };
-
-                    // catch constant division by 0 at compile time
-                    if matches!(op, TokenKind::Slash)
-                        && match rhs.kind {
-                            ASTKind::Integer { value } => value == 0,
-                            _ => false,
-                        }
-                    {
-                        self.diagnostics.push(Diagnostic::new(
-                            "cannot divide by 0".to_string(),
-                            filename,
-                            node.start,
-                            node.end,
-                        ));
-                    }
-                    return;
-                }
-
-                let is_logical_op = *op == TokenKind::AndAnd || *op == TokenKind::OrOr;
-                let is_boolean =
-                    lhs.resolved_type == Type::Boolean && rhs.resolved_type == Type::Boolean;
-
-                if is_logical_op && is_boolean {
-                    node.resolved_type = Type::Boolean;
-                    return;
-                }
-
-                let is_comparison_equality =
-                    *op == TokenKind::EqualEqual || *op == TokenKind::BangEqual;
-                if is_comparison_equality {
-                    // technically any type could be part of this operation
-                    node.resolved_type = Type::Boolean;
-                    return;
-                }
-
-                let is_comparison_relation = *op == TokenKind::LessEqual
-                    || *op == TokenKind::LessThan
-                    || *op == TokenKind::MoreEqual
-                    || *op == TokenKind::MoreThan;
-                if is_comparison_relation && is_numeric {
-                    node.resolved_type = Type::Boolean;
-                    return;
-                }
-
-                let is_string_concat = (lhs.resolved_type == Type::String
-                    || rhs.resolved_type == Type::String)
-                    && *op == TokenKind::Plus;
-                if is_string_concat {
-                    node.resolved_type = Type::String;
-                    return;
-                }
-
-                self.diagnostics.push(Diagnostic::new(
-                    format!(
-                        "unsupported binary expression '{}' for operands '{}' and '{}'",
-                        op.as_operator_string(),
-                        lhs.resolved_type,
-                        rhs.resolved_type
-                    ),
-                    filename,
-                    node.start,
-                    node.end,
-                ));
+                self.annotate_binary_expression(node, lhs, rhs, op, filename)
             }
-
-            ASTKind::Block { nodes } => {
-                for node in nodes {
-                    self.annotate_node(node, filename);
-                }
-            }
-
-            ASTKind::LogStatement { expr } => {
-                self.annotate_node(expr, filename);
-            }
-
+            ASTKind::Block { nodes } => self.annotate_block(nodes, filename),
+            ASTKind::LogStatement { expr } => self.annotate_log_statement(expr, filename),
             ASTKind::Conditional {
                 condition,
                 if_block,
                 else_block,
-            } => {
-                self.annotate_node(condition, filename);
-                if condition.resolved_type == Type::Nope {
-                    return;
-                }
-
-                if condition.resolved_type != Type::Boolean {
-                    self.diagnostics.push(Diagnostic::new(
-                        format!(
-                            "expression must be 'bool', found '{}'",
-                            condition.resolved_type
-                        ),
-                        filename,
-                        condition.start,
-                        condition.end,
-                    ));
-                }
-
-                self.annotate_node(if_block, filename);
-                if let Some(block) = else_block {
-                    self.annotate_node(block, filename);
-                }
-            }
-
+            } => self.annotate_conditional(condition, if_block, else_block, filename),
             ASTKind::WhileLoop { condition, block } => {
-                self.annotate_node(condition, filename);
-                if condition.resolved_type == Type::Nope {
-                    return;
-                }
-
-                if condition.resolved_type != Type::Boolean {
-                    self.diagnostics.push(Diagnostic::new(
-                        format!(
-                            "expression must be 'bool', found '{}'",
-                            condition.resolved_type
-                        ),
-                        filename,
-                        condition.start,
-                        condition.end,
-                    ));
-                }
-
-                self.annotate_node(block, filename);
+                self.annotate_while_loop(condition, block, filename)
             }
-
             ASTKind::UnaryExpression { expr, op } => {
-                self.annotate_node(expr, filename);
-                if expr.resolved_type == Type::Nope {
-                    return;
-                }
-
-                let is_numeric =
-                    expr.resolved_type == Type::Integer || expr.resolved_type == Type::Float;
-                let is_sign_op = *op == TokenKind::Plus || *op == TokenKind::Minus;
-
-                let is_boolean = expr.resolved_type == Type::Boolean;
-
-                if is_numeric && is_sign_op || is_boolean && *op == TokenKind::Bang {
-                    node.resolved_type = expr.resolved_type.clone();
-
-                    return;
-                }
-
-                self.diagnostics.push(Diagnostic::new(
-                    format!(
-                        "unsupported unary expression '{}', of operand '{}'",
-                        op.as_operator_string(),
-                        expr.resolved_type,
-                    ),
-                    filename,
-                    node.start,
-                    node.end,
-                ));
+                self.annotate_unary_expression(node, expr, op, filename)
             }
             ASTKind::VarDeclarationStatement {
                 var,
                 annotated_type,
                 expr,
                 constant,
-            } => {
-                let name = match &var.kind {
-                    ASTKind::Identifier {
-                        name,
-                        symbol_idx: _,
-                    } => name,
-                    _ => unreachable!(),
-                };
-
-                if let Some(typename) = self.lookup_type(name) {
-                    self.diagnostics.push(Diagnostic::new(
-                        format!("expected identifier, found type '{}'", typename),
-                        filename,
-                        var.start,
-                        var.end,
-                    ));
-                } else if self.scopes.lookup_top_scope(name).is_some() {
-                    self.diagnostics.push(Diagnostic::new(
-                        format!(
-                            "symbol '{}' has already been declared in the current scope",
-                            name
-                        ),
-                        filename,
-                        var.start,
-                        var.end,
-                    ));
-
-                    self.annotate_node(expr, filename);
-                } else {
-                    // you may have noticed that this is done above, this is because I want the
-                    // order to be consistent, of analyzing the name, then analzing the value.
-                    self.annotate_node(expr, filename);
-                    if expr.resolved_type == Type::Nope {
-                        return;
-                    }
-
-                    if let Some(type_) = annotated_type {
-                        let typename = match &type_.kind {
-                            ASTKind::Identifier {
-                                name,
-                                symbol_idx: _,
-                            } => name,
-                            _ => unreachable!(),
-                        };
-
-                        if let Some(var_type) = self.lookup_type(typename) {
-                            if var_type.clone() != expr.resolved_type {
-                                self.diagnostics.push(Diagnostic::new(
-                                    format!(
-                                        "cannot assign '{}' to symbol of type '{}'",
-                                        expr.resolved_type, var_type
-                                    ),
-                                    filename,
-                                    expr.start,
-                                    expr.end,
-                                ));
-                            }
-
-                            node.resolved_type = var_type.clone();
-                        } else {
-                            self.diagnostics.push(Diagnostic::new(
-                                format!("unknown type '{}'", typename),
-                                filename,
-                                type_.start,
-                                type_.end,
-                            ));
-                            return;
-                        }
-                    } else {
-                        // no type annotation
-                        node.resolved_type = expr.resolved_type.clone();
-                    }
-
-                    self.symbols
-                        .push(Symbol::new(node.resolved_type.clone(), *constant));
-
-                    self.scopes.define(
-                        name,
-                        self.symbols.len() - 1, // the symbol we just defined
-                    );
-                }
-            }
-
+            } => self.annotate_variable_declaration(
+                node,
+                var,
+                annotated_type,
+                expr,
+                *constant,
+                filename,
+            ),
             ASTKind::VarAssignmentExpression { var, expr } => {
-                let name = match &var.kind {
-                    ASTKind::Identifier {
-                        name,
-                        symbol_idx: _,
-                    } => name,
-                    _ => unreachable!(),
-                };
-
-                if let Some(type_) = self.lookup_type(name) {
-                    self.diagnostics.push(Diagnostic::new(
-                        format!("expected symbol, found type '{}'", type_),
-                        filename,
-                        var.start,
-                        var.end,
-                    ));
-                } else if let Some(lookup) = self.scopes.lookup_all_scopes(name) {
-                    self.annotate_node(expr, filename);
-                    if expr.resolved_type == Type::Nope {
-                        return;
-                    }
-
-                    if self.symbols[lookup].constant {
-                        self.diagnostics.push(Diagnostic::new(
-                            format!("cannot mutate immutable symbol '{}'", name),
-                            filename,
-                            node.start,
-                            node.end,
-                        ));
-                    }
-
-                    let var_type = self.symbols[lookup].type_.clone();
-                    if expr.resolved_type != var_type {
-                        self.diagnostics.push(Diagnostic::new(
-                            format!(
-                                "cannot assign '{}' to symbol of type '{}'",
-                                expr.resolved_type, var_type
-                            ),
-                            filename,
-                            node.start,
-                            node.end,
-                        ));
-                    }
-
-                    node.resolved_type = var_type;
-                } else {
-                    self.diagnostics.push(Diagnostic::new(
-                        format!("symnbol '{}' is undefined", name),
-                        filename,
-                        var.start,
-                        var.end,
-                    ));
-
-                    self.annotate_node(expr, filename);
-                }
+                self.annotate_variable_assignment(node, var, expr, filename)
             }
-
             ASTKind::FunctionCall { expr, params } => {
-                self.annotate_node(expr, filename);
-
-                if expr.resolved_type == Type::Nope {
-                    return;
-                }
-
-                if !matches!(
-                    &expr.resolved_type,
-                    Type::Function {
-                        ret_type: _,
-                        param_type: _
-                    }
-                ) {
-                    self.diagnostics.push(Diagnostic::new(
-                        format!("value of type '{}' cannot be called", expr.resolved_type),
-                        filename,
-                        expr.start,
-                        expr.end,
-                    ));
-                    return;
-                }
-
-                let (function_ret, function_param) = match &expr.resolved_type {
-                    Type::Function {
-                        ret_type,
-                        param_type,
-                    } => (ret_type, param_type),
-                    _ => unreachable!(),
-                };
-
-                node.resolved_type = (**function_ret).clone();
-
-                // analyze parameters one by one. overloading is not allowed
-
-                if params.len() != function_param.len() {
-                    self.diagnostics.push(Diagnostic::new(
-                        format!(
-                            "expected {} parameters, found {}",
-                            function_param.len(),
-                            params.len()
-                        ),
-                        filename,
-                        expr.start,
-                        expr.end,
-                    ));
-                    return;
-                }
-
-                for i in 0..params.len() {
-                    self.annotate_node(&mut params[i], filename);
-                    let param_type = params[i].resolved_type.clone();
-
-                    if param_type == Type::Nope {
-                        continue;
-                    }
-
-                    if param_type != function_param[i] {
-                        self.diagnostics.push(Diagnostic::new(
-                            format!(
-                                "cannot assign '{}' to parameter of type '{}'",
-                                param_type, function_param[i]
-                            ),
-                            filename,
-                            params[i].start,
-                            params[i].end,
-                        ));
-                        continue;
-                    }
-                }
+                self.annotate_function_call(node, expr, params, filename)
             }
-
             ASTKind::FunctionDefinition {
                 expr,
                 params,
                 annotated_type,
                 body,
-            } => {
-                let name = match &expr.kind {
-                    ASTKind::Identifier {
-                        name,
-                        symbol_idx: _,
-                    } => name,
-                    _ => unreachable!(),
-                };
-
-                let mut name_is_valid = true;
-
-                if let Some(typename) = self.lookup_type(name) {
-                    self.diagnostics.push(Diagnostic::new(
-                        format!("expected identifier, found type '{}'", typename),
-                        filename,
-                        expr.start,
-                        expr.end,
-                    ));
-                    name_is_valid = false;
-                } else if let Some(_) = self.scopes.lookup_top_scope(name) {
-                    self.diagnostics.push(Diagnostic::new(
-                        format!(
-                            "symbol '{}' has already been declared in the current scope (overloading isn't allowed)",
-                            name,
-                        ),
-                        filename,
-                        expr.start,
-                        expr.end,
-                    ));
-                    name_is_valid = false;
-                }
-
-                // analyze params
-                for node in params.iter_mut() {
-                    let (expr, type_) = match &node.kind {
-                        ASTKind::FunctionDefinitionParam { expr, type_ } => (expr, type_),
-                        _ => unreachable!(),
-                    };
-
-                    let typename = match &type_.kind {
-                        ASTKind::Identifier {
-                            name,
-                            symbol_idx: _,
-                        } => name,
-                        _ => unreachable!(),
-                    };
-
-                    if let Some(resolved_type) = self.lookup_type(typename) {
-                        node.resolved_type = resolved_type;
-                    } else {
-                        self.diagnostics.push(Diagnostic::new(
-                            format!("unknown type '{}'", typename),
-                            filename,
-                            type_.start,
-                            type_.end,
-                        ));
-                    }
-                }
-
-                let ret_type = match &annotated_type {
-                    Some(t) => match &t.kind {
-                        ASTKind::Identifier {
-                            name,
-                            symbol_idx: _,
-                        } => match self.lookup_type(name) {
-                            Some(resolved_type) => resolved_type,
-                            None => {
-                                self.diagnostics.push(Diagnostic::new(
-                                    format!("unknown type '{}'", name),
-                                    filename,
-                                    t.start,
-                                    t.end,
-                                ));
-                                Type::Nope
-                            }
-                        },
-                        _ => unreachable!(),
-                    },
-                    None => Type::VoidType,
-                };
-
-                node.resolved_type = ret_type;
-
-                // analyze block finally
-
-                todo!()
-            }
-
-            _ => {
-                panic!("unknown ast node {:?}", node)
-            }
+            } => self.annotate_function_definition(
+                node,
+                expr,
+                params,
+                annotated_type,
+                body,
+                filename,
+            ),
+            unsupported => panic!("unsupported ast kind: {:?}", unsupported),
         }
+
+        node.kind = kind;
     }
 }

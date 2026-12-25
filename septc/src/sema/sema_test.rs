@@ -18,7 +18,7 @@ mod tests {
 
         assert_eq!(symbols.len(), 2);
         assert_eq!(symbols[1].type_, Type::Integer);
-        assert_eq!(symbols[1].constant, false);
+        assert!(!symbols[1].constant);
     }
 
     fn analyze_error(source: &str) -> Vec<Diagnostic> {

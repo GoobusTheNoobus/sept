@@ -22,7 +22,7 @@ mod tests {
                 expr,
                 constant,
             } => {
-                assert_eq!(*constant, true);
+                assert!(*constant);
                 match &var.kind {
                     ASTKind::Identifier { name, .. } => assert_eq!(name, "answer"),
                     kind => panic!("expected identifier, found {kind:?}"),
