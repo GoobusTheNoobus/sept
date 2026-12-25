@@ -179,20 +179,19 @@ impl Parser {
     }
 
     fn parse_return(&mut self) -> ASTNode {
-        let start = self.pos;
-        println!("{start}");
+        let start = self.peek().start;
 
         self.next();
 
         if self.peek().kind == TokenKind::Semicolon {
-            let end = self.pos;
+            let end = self.peek().end;
             self.next();
             return ASTNode::return_stm(None, start, end, self.next_id());
         }
 
         let expr = self.parse_expr();
 
-        let end = self.pos;
+        let end = self.peek().end;
         self.expect_semicolon();
 
         ASTNode::return_stm(Some(expr), start, end, self.next_id())
