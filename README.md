@@ -72,7 +72,9 @@ Command line interface:
 
 ## Made by
 
-[GoobusTheNoobus](https://github.com/GoobusTheNoobus/) (David H)
+[GoobusTheNoobus](https://github.com/GoobusTheNoobus/) (David H). AI was partially used to catch
+certain bugs in Code Generation, since I wasn't too familiar with LLVM. Frontend was all coded
+myself.
 
 ## License
 
