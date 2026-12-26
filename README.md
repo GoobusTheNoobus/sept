@@ -5,7 +5,7 @@
 Sept is a fast, compiled, hobby programming language implemented in Rust, and
 aimed at LLVM-based native compilation.
 
-[Performance](./perftests/)
+[Performance](./perft/)
 
 > [!NOTE]
 > As of right now, Sept only supports compilation to object files. You would
