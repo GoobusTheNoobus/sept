@@ -2,15 +2,19 @@
 
 > *"an idiot admires complexity, a genius admires simplicity" - Terry A. Davis*
 
-Sept is a hobby programming language implemented in Rust, and aimed at LLVM-based native compilation.
+Sept is a fast, compiled, hobby programming language implemented in Rust, and
+aimed at LLVM-based native compilation.
+
+[Performance](/perftests/README.md)
 
 > [!NOTE]
-> As of right now, Sept only supports compilation to object files. You would have to invoke a linker 
+> As of right now, Sept only supports compilation to object files. You would
+> have to invoke a linker
 > yourself.
 
 ## What is it
 
-An experimental programming language written for fun, showing 
+An experimental programming language written for fun, showing
 **you don't have to resort to Vibe Coding to create a cool project from scratch**.
 
 ## What it isn't
@@ -20,6 +24,13 @@ A production ready programming language that is safe for big codebases.
 ## How to run
 
 It is in Rust, so Cargo is needed. Git is also needed (for cloning).
+You will also need LLVM installed on your system, which I will not provide
+instructions for since it is different on every operating system. You can check
+using
+
+```
+cargo check
+```
 
 Cloning:
 
@@ -41,11 +52,13 @@ Running:
 ```
 
 ## Usage
+
 ```
 sept [OPTIONS...] <file_to_compile.sept>
 ```
 
 Command line interface:
+
 | Option | Description |
 | --- | --- |
 | `-h`, `--help` | Print usage and option information |
@@ -54,10 +67,11 @@ Command line interface:
 | `--ir` | Generate and print LLVM intermediate representation |
 | `--optimize` | Reserved for optimized compilation |
 
-> [!NOTE] 
+> [!NOTE]
 > Combining shorthand options (like combining `-h` and `-v` into `-hv`) is **not** supported.
 
-## Made by 
+## Made by
+
 [GoobusTheNoobus](https://github.com/GoobusTheNoobus/) (David H)
 
 ## License
