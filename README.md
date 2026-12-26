@@ -1,32 +1,21 @@
-# sept
+# Sept
 
-*A programming language built from the ground up, without the use of any
-AI-generated code.*
+> *"an idiot admires complexity, a genius admires simplicity" - Terry A. Davis*
 
-Sept (meaning 'seven' in French) is a hobby programming language written
-in Rust. It is heavily work in progress - syntax, design choices, and
-compilation are subject to changes.
+Sept is a hobby programming language implemented in Rust, and aimed at LLVM-based native compilation.
+
+> [!NOTE]
+> As of right now, Sept only supports compilation to object files. You would have to invoke a linker 
+> yourself.
 
 ## What is it
 
-A programming language that is inspired by my style - what I want from my
-programming language. Obviously, it's not gonna be even close to production
-languages, but its still pretty cool. Its me trying to solve a problem but
-not having the best success - at least I tried 😅
+An experimental programming language written for fun, showing 
+**you don't have to resort to Vibe Coding to create a cool project from scratch**.
 
 ## What it isn't
 
 A production ready programming language that is safe for big codebases.
-
-## Examples
-
-```sept
-var x = 10;
-con y = 20;
-
-x = x + y;
-log x;
-```
 
 ## How to run
 
@@ -34,7 +23,7 @@ It is in Rust, so Cargo is needed. Git is also needed (for cloning).
 
 Cloning:
 
-```bash
+```
 git clone https://github.com/GoobusTheNoobus/sept
 cd sept/septc
 ```
@@ -51,15 +40,25 @@ Running:
 ./target/release/septc
 ```
 
-## How to use
+## Usage
+```
+sept [OPTIONS...] <file_to_compile.sept>
+```
 
-* `septc` - brings you to an interactive REPL shell
-* `septc <code.sept>` - executes the code inside code.sept
+Command line interface:
+| Option | Description |
+| --- | --- |
+| `-h`, `--help` | Print usage and option information |
+| `-v`, `--version` | Print the compiler version |
+| `--ast` | Parse the file and print its abstract syntax tree |
+| `--ir` | Generate and print LLVM intermediate representation |
+| `--optimize` | Reserved for optimized compilation |
 
-## My ambitions
+> [!NOTE] 
+> Combining shorthand options (like combining `-h` and `-v` into `-hv`) is **not** supported.
 
-I hope to make Sept self-hosted someday, with it having LLVM or a custom 
-backend, compiling to native machine code.
+## Made by 
+[GoobusTheNoobus](https://github.com/GoobusTheNoobus/) (David H)
 
 ## License
 
