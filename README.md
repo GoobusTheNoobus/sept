@@ -1,4 +1,5 @@
 # Sept
+<img width="1533" height="898" alt="image" src="https://github.com/user-attachments/assets/0d78b0fb-bdc0-4f4e-a582-2471201080b9" />
 
 > *"an idiot admires complexity, a genius admires simplicity" - Terry A. Davis*
 
