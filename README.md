@@ -5,12 +5,11 @@
 Sept is a fast, compiled, hobby programming language implemented in Rust, and
 aimed at LLVM-based native compilation.
 
-[Performance](/perftests/README.md)
+[Performance](./perftests/)
 
 > [!NOTE]
 > As of right now, Sept only supports compilation to object files. You would
-> have to invoke a linker
-> yourself.
+> have to invoke a linker yourself.
 
 ## What is it
 
