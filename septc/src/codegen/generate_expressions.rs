@@ -127,18 +127,18 @@ impl<'ctx> CodeGenerator<'ctx> {
         let lhs_value = self.generate_expr_ir(lhs, symbols)?;
         let rhs_value = self.generate_expr_ir(rhs, symbols)?;
 
-        if lhs.resolved_type == Type::String || rhs.resolved_type == Type::String {
-            if op == TokenKind::Plus {
-                let lhs_ptr = match lhs_value {
-                    BasicValueEnum::PointerValue(value) => value,
-                    _ => return Err(CodeGenError::new("string operand is not a pointer")),
-                };
-                let rhs_ptr = match rhs_value {
-                    BasicValueEnum::PointerValue(value) => value,
-                    _ => return Err(CodeGenError::new("string operand is not a pointer")),
-                };
-                return Ok(self.generate_string_concat(lhs_ptr, rhs_ptr)?.into());
-            }
+        if op == TokenKind::Plus
+            && (lhs.resolved_type == Type::String || rhs.resolved_type == Type::String)
+        {
+            let lhs_ptr = match lhs_value {
+                BasicValueEnum::PointerValue(value) => value,
+                _ => return Err(CodeGenError::new("string operand is not a pointer")),
+            };
+            let rhs_ptr = match rhs_value {
+                BasicValueEnum::PointerValue(value) => value,
+                _ => return Err(CodeGenError::new("string operand is not a pointer")),
+            };
+            return Ok(self.generate_string_concat(lhs_ptr, rhs_ptr)?.into());
         }
 
         match (lhs_value, rhs_value) {
