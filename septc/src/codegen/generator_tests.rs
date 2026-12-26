@@ -38,6 +38,16 @@ mod tests {
     }
 
     #[test]
+    fn generates_nested_conditionals_in_loops() {
+        let ir = generate(
+            "func collatz(n: int) -> int { var x = n; while x != 1 { if x / 2 * 2 == x { x = x / 2; } else { x = (3 * x) + 1; } } return x; }",
+        );
+        assert!(ir.contains("while_cond"));
+        assert!(ir.contains("if_merge"));
+        assert!(ir.contains("ret i32"));
+    }
+
+    #[test]
     fn generates_strings_and_floats() {
         let ir = generate("var s: string = \"hello\"; var f: float = 1.25; log s; log f;");
         assert!(ir.contains("@printf"));

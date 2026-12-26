@@ -389,7 +389,9 @@ impl<'ctx> CodeGenerator<'ctx> {
 
         self.builder.position_at_end(body_block);
         self.generate_stm_ir(block, symbols)?;
-        if !self.basic_block_is_terminated(body_block) {
+        if let Some(current_block) = self.current_block()
+            && !self.basic_block_is_terminated(current_block)
+        {
             self.builder
                 .build_unconditional_branch(cond_block)
                 .map_err(|err| CodeGenError::new(err.to_string()))?;
