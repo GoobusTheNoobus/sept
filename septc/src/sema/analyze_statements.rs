@@ -85,18 +85,18 @@ impl Sema {
         filename: &str,
     ) {
         let name = match &var.kind {
-            ASTKind::Identifier { name, .. } => name,
+            ASTKind::Identifier { name, .. } => name.clone(),
             _ => unreachable!(),
         };
 
-        if let Some(typename) = self.lookup_type(name) {
+        if let Some(type_) = self.lookup_type(&name) {
             self.report_error(
-                format!("expected identifier, found type '{}'", typename),
+                format!("expected identifier, found type '{}'", type_),
                 filename,
                 var.start,
                 var.end,
             );
-        } else if self.scopes.lookup_top_scope(name).is_some() {
+        } else if self.scopes.lookup_top_scope(&name).is_some() {
             self.report_error(
                 format!(
                     "symbol '{}' has already been declared in the current scope",
@@ -147,9 +147,19 @@ impl Sema {
                 node.resolved_type = expr.resolved_type.clone();
             }
 
+            let symbol_idx = self.symbols.len();
             self.symbols
                 .push(Symbol::new(node.resolved_type.clone(), constant));
-            self.scopes.define(name, self.symbols.len() - 1);
+            self.scopes.define(&name, symbol_idx);
+
+            if let ASTKind::Identifier {
+                symbol_idx: idx, ..
+            } = &mut var.kind
+            {
+                *idx = Some(symbol_idx);
+            } else {
+                panic!("{:#?}", expr.kind);
+            }
         }
     }
 
@@ -162,18 +172,24 @@ impl Sema {
         filename: &str,
     ) {
         let name = match &var.kind {
-            ASTKind::Identifier { name, .. } => name,
+            ASTKind::Identifier { name, .. } => name.clone(),
             _ => unreachable!(),
         };
 
-        if let Some(type_) = self.lookup_type(name) {
+        if let Some(type_) = self.lookup_type(&name) {
             self.report_error(
                 format!("expected symbol, found type '{}'", type_),
                 filename,
                 var.start,
                 var.end,
             );
-        } else if let Some(lookup) = self.scopes.lookup_all_scopes(name) {
+        } else if let Some(lookup) = self.scopes.lookup_all_scopes(&name) {
+            if let ASTKind::Identifier {
+                symbol_idx: idx, ..
+            } = &mut var.kind
+            {
+                *idx = Some(lookup);
+            }
             self.annotate_node(expr, filename);
             if expr.resolved_type == Type::Nope {
                 return;
@@ -297,7 +313,7 @@ impl Sema {
             None => Type::VoidType,
         };
 
-        node.resolved_type = ret_type.clone();
+        expr.resolved_type = ret_type.clone();
 
         // we store before analyzing the block to allow recursion
         if name_is_valid {
@@ -401,7 +417,7 @@ impl Sema {
         for node in params {
             let (type_, (name, symbol_idx)) = match &mut node.kind {
                 ASTKind::FunctionDefinitionParam { expr, type_: _ } => (
-                    expr.resolved_type.clone(),
+                    node.resolved_type.clone(),
                     match &mut expr.kind {
                         ASTKind::Identifier { name, symbol_idx } => (name, symbol_idx),
                         _ => unreachable!(),

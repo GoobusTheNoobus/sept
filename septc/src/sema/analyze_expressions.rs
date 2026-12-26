@@ -44,6 +44,7 @@ impl Sema {
             );
         } else if let Some(lookup_idx) = self.scopes.lookup_all_scopes(name) {
             node.resolved_type = self.symbols[lookup_idx].type_.clone();
+            println!("{}: {}", name, node.resolved_type);
             *symbol_idx = Some(lookup_idx);
         } else {
             self.report_error(

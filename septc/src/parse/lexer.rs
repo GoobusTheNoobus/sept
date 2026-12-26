@@ -17,7 +17,7 @@ pub struct Lexer {
 }
 
 impl Lexer {
-    /// creates a lexer for source text and filename.
+    /// creates a lexer from source text and filename.
     pub fn new(text: &str, filename: &str) -> Self {
         Self {
             text: text.chars().collect(),
