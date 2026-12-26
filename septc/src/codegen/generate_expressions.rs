@@ -1,3 +1,5 @@
+//! codegen submodule - provides helper functions for generating IR for expressions
+
 use inkwell::{
     AddressSpace,
     values::{BasicValueEnum, PointerValue},

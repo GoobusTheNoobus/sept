@@ -1,3 +1,1 @@
-
-
-func add(a: int, b: int) -> int { return a + b; } var x: bool = true; if x { log add(1, 2); } while false { log 0; }
+log "Hello world!";

@@ -43,4 +43,12 @@ mod tests {
         assert!(ir.contains("@printf"));
         assert!(ir.contains(".septstr"));
     }
+
+    #[test]
+    fn generates_real_string_newlines() {
+        let ir = generate(r#"log "hello\nworld";"#);
+
+        assert!(ir.contains(r#"c"hello\0Aworld\00""#));
+        assert!(ir.contains(r#"c"%s\0A\00""#));
+    }
 }

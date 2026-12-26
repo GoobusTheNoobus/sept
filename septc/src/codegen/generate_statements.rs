@@ -1,3 +1,5 @@
+//! codegen submodule - provides helper functions for generating IR for statements
+
 use inkwell::{
     AddressSpace,
     types::{BasicMetadataTypeEnum, BasicTypeEnum},
@@ -14,10 +16,10 @@ impl<'ctx> CodeGenerator<'ctx> {
     fn generate_log(&mut self, expr: &ASTNode, symbols: &[Symbol]) -> Result<(), CodeGenError> {
         let value = self.generate_expr_ir(expr, symbols)?;
         let format = match expr.resolved_type {
-            Type::Integer => "%d\\n",
-            Type::Float => "%f\\n",
-            Type::Boolean => "%d\\n",
-            Type::String => "%s\\n",
+            Type::Integer => "%d\n",
+            Type::Float => "%f\n",
+            Type::Boolean => "%d\n",
+            Type::String => "%s\n",
             _ => return Err(CodeGenError::new("cannot log this type")),
         };
 

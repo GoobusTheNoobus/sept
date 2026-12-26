@@ -1,6 +1,6 @@
 [package]
 name = "septc"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 
 [dependencies]
@@ -8,4 +8,4 @@ rand = "0.10.5"
 inkwell = {
   version = "0.11.0", features = ["llvm23-1"]
 }
-rustyline = "19.0.0"
+clap = "4.6.10"
