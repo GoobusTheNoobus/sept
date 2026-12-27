@@ -145,14 +145,14 @@ impl<'ctx> CodeGenerator<'ctx> {
         }
     }
 
-    pub(super) fn get_llvm_type(&self, type_: &Type) -> Result<BasicTypeEnum<'ctx>, CodeGenError> {
-        match type_ {
+    pub(super) fn get_llvm_type(&self, ty: &Type) -> Result<BasicTypeEnum<'ctx>, CodeGenError> {
+        match ty {
             Type::Integer => Ok(self.context.i32_type().into()),
             Type::Float => Ok(self.context.f64_type().into()),
             Type::Boolean => Ok(self.context.bool_type().into()),
             Type::String => Ok(self.context.ptr_type(AddressSpace::default()).into()),
             Type::VoidType | Type::Nope => Err(CodeGenError::new(format!(
-                "unsupported LLVM storage type '{type_}'"
+                "unsupported LLVM storage type '{ty}'"
             ))),
             Type::Function { .. } => Err(CodeGenError::new(
                 "function values are not supported as variables",

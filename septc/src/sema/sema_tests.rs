@@ -21,7 +21,7 @@ mod tests {
         let symbols = analyze("var x: int = 10; log x;").unwrap();
 
         assert_eq!(symbols.len(), 2);
-        assert_eq!(symbols[1].type_, Type::Integer);
+        assert_eq!(symbols[1].ty, Type::Integer);
         assert!(!symbols[1].constant);
     }
 
@@ -70,7 +70,7 @@ mod tests {
     fn accepts_boolean_logic_and_comparison() {
         let symbols = analyze("var x: bool = true && false; var y: bool = 3 < 4;").unwrap();
         assert_eq!(symbols.len(), 3);
-        assert_eq!(symbols[1].type_, Type::Boolean);
-        assert_eq!(symbols[2].type_, Type::Boolean);
+        assert_eq!(symbols[1].ty, Type::Boolean);
+        assert_eq!(symbols[2].ty, Type::Boolean);
     }
 }

@@ -15,7 +15,7 @@ use crate::{
 impl<'ctx> CodeGenerator<'ctx> {
     fn generate_log(&mut self, expr: &ASTNode, symbols: &[Symbol]) -> Result<(), CodeGenError> {
         let value = self.generate_expr_ir(expr, symbols)?;
-        let format = match expr.resolved_type {
+        let format = match expr.resolved_ty {
             Type::Integer => "%d\n",
             Type::Float => "%f\n",
             Type::Boolean => "%d\n",
@@ -31,7 +31,7 @@ impl<'ctx> CodeGenerator<'ctx> {
         let printf = self.get_or_declare_function("printf", printf_type);
 
         let argument: BasicValueEnum = match value {
-            BasicValueEnum::IntValue(value) if expr.resolved_type == Type::Boolean => {
+            BasicValueEnum::IntValue(value) if expr.resolved_ty == Type::Boolean => {
                 let widened = self
                     .builder
                     .build_int_z_extend(value, self.context.i32_type(), "boolint")
@@ -78,10 +78,10 @@ impl<'ctx> CodeGenerator<'ctx> {
                     _ => continue,
                 };
 
-                let (ret_type, param_types) = match &symbols[symbol_idx].type_ {
+                let (return_ty, param_types) = match &symbols[symbol_idx].ty {
                     Type::Function {
-                        ret_type,
-                        param_type,
+                        return_ty: ret_type,
+                        param_types: param_type,
                     } => (ret_type.as_ref(), param_type.as_slice()),
                     _ => continue,
                 };
@@ -91,7 +91,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                     llvm_params.push(BasicMetadataTypeEnum::from(self.get_llvm_type(param)?));
                 }
 
-                let llvm_ret = match ret_type {
+                let llvm_ret = match return_ty {
                     Type::VoidType | Type::Nope => None,
                     ty => Some(self.get_llvm_type(ty)?),
                 };
@@ -107,7 +107,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                         }
                         _ => {
                             return Err(CodeGenError::new(format!(
-                                "unsupported return type '{ret_type}'"
+                                "unsupported return type '{return_ty}'"
                             )));
                         }
                     }
@@ -159,7 +159,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                         },
                         _ => continue,
                     };
-                    let param_type = self.get_llvm_type(&param.resolved_type)?;
+                    let param_type = self.get_llvm_type(&param.resolved_ty)?;
                     let allocation = self
                         .builder
                         .build_alloca(param_type, "param")
@@ -181,11 +181,11 @@ impl<'ctx> CodeGenerator<'ctx> {
                     .current_block()
                     .is_some_and(|block| !self.basic_block_is_terminated(block))
                 {
-                    let ret_type = match &symbols[symbol_idx].type_ {
-                        Type::Function { ret_type, .. } => ret_type.as_ref(),
+                    let return_ty = match &symbols[symbol_idx].ty {
+                        Type::Function { return_ty: ret_type, .. } => ret_type.as_ref(),
                         _ => &Type::VoidType,
                     };
-                    if *ret_type == Type::VoidType || *ret_type == Type::Nope {
+                    if *return_ty == Type::VoidType || *return_ty == Type::Nope {
                         self.builder
                             .build_return(None)
                             .map_err(|err| CodeGenError::new(err.to_string()))?;
@@ -233,7 +233,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                     }
                 };
                 let value = self.generate_expr_ir(expr, symbols)?;
-                let value_type = self.get_llvm_type(&expr.resolved_type)?;
+                let value_type = self.get_llvm_type(&expr.resolved_ty)?;
                 let allocation = self
                     .builder
                     .build_alloca(value_type, "var")

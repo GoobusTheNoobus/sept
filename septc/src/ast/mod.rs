@@ -60,7 +60,7 @@ pub enum ASTKind {
     },
     FunctionDefinitionParam {
         expr: Box<ASTNode>,
-        type_: Box<ASTNode>,
+        ty: Box<ASTNode>,
     },
     VarDeclarationStatement {
         var: Box<ASTNode>,
@@ -85,5 +85,5 @@ pub struct ASTNode {
     pub start: usize,
     pub end: usize,
     pub node_id: usize,
-    pub resolved_type: Type,
+    pub resolved_ty: Type,
 }

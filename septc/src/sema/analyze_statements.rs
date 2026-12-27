@@ -33,7 +33,7 @@ impl Sema {
         filename: &str,
     ) {
         self.annotate_condition(condition, filename);
-        if condition.resolved_type == Type::Nope {
+        if condition.resolved_ty == Type::Nope {
             return;
         }
 
@@ -51,7 +51,7 @@ impl Sema {
         filename: &str,
     ) {
         self.annotate_condition(condition, filename);
-        if condition.resolved_type == Type::Nope {
+        if condition.resolved_ty == Type::Nope {
             return;
         }
 
@@ -61,11 +61,11 @@ impl Sema {
     /// validates that a condition has boolean type.
     fn annotate_condition(&mut self, condition: &mut ASTNode, filename: &str) {
         self.annotate_node(condition, filename);
-        if condition.resolved_type != Type::Nope && condition.resolved_type != Type::Boolean {
+        if condition.resolved_ty != Type::Nope && condition.resolved_ty != Type::Boolean {
             self.report_error(
                 format!(
                     "expression must be 'bool', found '{}'",
-                    condition.resolved_type
+                    condition.resolved_ty
                 ),
                 filename,
                 condition.start,
@@ -89,9 +89,9 @@ impl Sema {
             _ => unreachable!(),
         };
 
-        if let Some(type_) = self.lookup_type(&name) {
+        if let Some(ty) = self.lookup_ty(&name) {
             self.report_error(
-                format!("expected identifier, found type '{}'", type_),
+                format!("expected identifier, found type '{}'", ty),
                 filename,
                 var.start,
                 var.end,
@@ -110,22 +110,22 @@ impl Sema {
             self.annotate_node(expr, filename);
         } else {
             self.annotate_node(expr, filename);
-            if expr.resolved_type == Type::Nope {
+            if expr.resolved_ty == Type::Nope {
                 return;
             }
 
-            if let Some(type_) = annotated_type {
-                let typename = match &type_.kind {
+            if let Some(ty_node) = annotated_type {
+                let typename = match &ty_node.kind {
                     ASTKind::Identifier { name, .. } => name,
                     _ => unreachable!(),
                 };
 
-                if let Some(var_type) = self.lookup_type(typename) {
-                    if var_type != expr.resolved_type {
+                if let Some(var_type) = self.lookup_ty(typename) {
+                    if var_type != expr.resolved_ty {
                         self.report_error(
                             format!(
                                 "cannot assign '{}' to symbol of type '{}'",
-                                expr.resolved_type, var_type
+                                expr.resolved_ty, var_type
                             ),
                             filename,
                             expr.start,
@@ -133,23 +133,23 @@ impl Sema {
                         );
                     }
 
-                    node.resolved_type = var_type;
+                    node.resolved_ty = var_type;
                 } else {
                     self.report_error(
                         format!("unknown type '{}'", typename),
                         filename,
-                        type_.start,
-                        type_.end,
+                        ty_node.start,
+                        ty_node.end,
                     );
                     return;
                 }
             } else {
-                node.resolved_type = expr.resolved_type.clone();
+                node.resolved_ty = expr.resolved_ty.clone();
             }
 
             let symbol_idx = self.symbols.len();
             self.symbols
-                .push(Symbol::new(node.resolved_type.clone(), constant));
+                .push(Symbol::new(node.resolved_ty.clone(), constant));
             self.scopes.define(&name, symbol_idx);
 
             if let ASTKind::Identifier {
@@ -176,9 +176,9 @@ impl Sema {
             _ => unreachable!(),
         };
 
-        if let Some(type_) = self.lookup_type(&name) {
+        if let Some(ty) = self.lookup_ty(&name) {
             self.report_error(
-                format!("expected symbol, found type '{}'", type_),
+                format!("expected symbol, found type '{}'", ty),
                 filename,
                 var.start,
                 var.end,
@@ -191,7 +191,7 @@ impl Sema {
                 *idx = Some(lookup);
             }
             self.annotate_node(expr, filename);
-            if expr.resolved_type == Type::Nope {
+            if expr.resolved_ty == Type::Nope {
                 return;
             }
 
@@ -204,12 +204,12 @@ impl Sema {
                 );
             }
 
-            let var_type = self.symbols[lookup].type_.clone();
-            if expr.resolved_type != var_type {
+            let var_type = self.symbols[lookup].ty.clone();
+            if expr.resolved_ty != var_type {
                 self.report_error(
                     format!(
                         "cannot assign '{}' to symbol of type '{}'",
-                        expr.resolved_type, var_type
+                        expr.resolved_ty, var_type
                     ),
                     filename,
                     node.start,
@@ -217,7 +217,7 @@ impl Sema {
                 );
             }
 
-            node.resolved_type = var_type;
+            node.resolved_ty = var_type;
         } else {
             self.report_error(
                 format!("symnbol '{}' is undefined", name),
@@ -247,7 +247,7 @@ impl Sema {
 
         let mut name_is_valid = true;
 
-        if let Some(typename) = self.lookup_type(name) {
+        if let Some(typename) = self.lookup_ty(name) {
             self.report_error(
                 format!("expected identifier, found type '{}'", typename),
                 filename,
@@ -268,36 +268,36 @@ impl Sema {
             name_is_valid = false;
         }
 
-        let mut param_type: Vec<Type> = vec![];
+        let mut param_tys: Vec<Type> = vec![];
         for param in params.iter_mut() {
-            let type_ = match &param.kind {
-                ASTKind::FunctionDefinitionParam { type_, .. } => type_,
+            let ty = match &param.kind {
+                ASTKind::FunctionDefinitionParam { ty: ty_node, .. } => ty_node,
                 _ => unreachable!(),
             };
 
-            let typename = match &type_.kind {
+            let typename = match &ty.kind {
                 ASTKind::Identifier { name, .. } => name,
                 _ => unreachable!(),
             };
 
-            if let Some(resolved_type) = self.lookup_type(typename) {
-                param.resolved_type = resolved_type;
+            if let Some(resolved_ty) = self.lookup_ty(typename) {
+                param.resolved_ty = resolved_ty;
             } else {
                 self.report_error(
                     format!("unknown type '{}'", typename),
                     filename,
-                    type_.start,
-                    type_.end,
+                    ty.start,
+                    ty.end,
                 );
             }
 
-            param_type.push(param.resolved_type.clone());
+            param_tys.push(param.resolved_ty.clone());
         }
 
-        let ret_type = match annotated_type {
+        let return_ty = match annotated_type {
             Some(type_node) => match &type_node.kind {
-                ASTKind::Identifier { name, .. } => match self.lookup_type(name) {
-                    Some(resolved_type) => resolved_type,
+                ASTKind::Identifier { name, .. } => match self.lookup_ty(name) {
+                    Some(resolved_ty) => resolved_ty,
                     None => {
                         self.report_error(
                             format!("unknown type '{}'", name),
@@ -313,16 +313,16 @@ impl Sema {
             None => Type::VoidType,
         };
 
-        expr.resolved_type = ret_type.clone();
+        expr.resolved_ty = return_ty.clone();
 
         // we store before analyzing the block to allow recursion
         if name_is_valid {
             let symbol_idx = self.symbols.len();
 
             self.symbols.push(Symbol {
-                type_: Type::Function {
-                    ret_type: Box::new(ret_type),
-                    param_type,
+                ty: Type::Function {
+                    return_ty: Box::new(return_ty),
+                    param_types: param_tys,
                 },
                 constant: true,
             });
@@ -338,7 +338,7 @@ impl Sema {
         }
 
         self.annotate_function_block(
-            &node.resolved_type,
+            &node.resolved_ty,
             match body {
                 Some(node) => match &mut node.kind {
                     ASTKind::Block { nodes } => nodes,
@@ -358,7 +358,7 @@ impl Sema {
         expr: &mut Option<Box<ASTNode>>,
         filename: &str,
     ) {
-        let ret_type = match self.scopes.find_func_scope_ret_type() {
+        let return_ty = match self.scopes.find_function_return_ty() {
             None => {
                 self.report_error(
                     "return statement outside of function",
@@ -368,21 +368,21 @@ impl Sema {
                 );
                 Type::Nope
             }
-            Some(ret_type) => ret_type,
+            Some(return_ty) => return_ty,
         };
 
         match expr {
             Some(expr) => {
                 self.annotate_node(expr, filename);
-                if expr.resolved_type == Type::Nope {
+                if expr.resolved_ty == Type::Nope {
                     return;
                 }
 
-                if ret_type != Type::Nope && expr.resolved_type != ret_type {
+                if return_ty != Type::Nope && expr.resolved_ty != return_ty {
                     self.report_error(
                         format!(
                             "cannot return '{}' from function of type '{}'",
-                            expr.resolved_type, ret_type
+                            expr.resolved_ty, return_ty
                         ),
                         filename,
                         expr.start,
@@ -391,9 +391,9 @@ impl Sema {
                 }
             }
             None => {
-                if ret_type != Type::Nope && ret_type != Type::VoidType {
+                if return_ty != Type::Nope && return_ty != Type::VoidType {
                     self.report_error(
-                        format!("cannot return nothing from function of type '{}'", ret_type),
+                        format!("cannot return nothing from function of type '{}'", return_ty),
                         filename,
                         node.start,
                         node.end,
@@ -406,18 +406,18 @@ impl Sema {
     /// annotates a function body with parameter and return scopes.
     fn annotate_function_block(
         &mut self,
-        ret_type: &Type,
+        return_ty: &Type,
         nodes: &mut [ASTNode],
         params: &mut [ASTNode],
         filename: &str,
     ) {
         self.scopes.push(ScopeKind::Function {
-            ret_type: ret_type.clone(),
+            return_ty: return_ty.clone(),
         });
         for node in params {
-            let (type_, (name, symbol_idx)) = match &mut node.kind {
-                ASTKind::FunctionDefinitionParam { expr, type_: _ } => (
-                    node.resolved_type.clone(),
+            let (ty, (name, symbol_idx)) = match &mut node.kind {
+                ASTKind::FunctionDefinitionParam { expr, ty: _ } => (
+                    node.resolved_ty.clone(),
                     match &mut expr.kind {
                         ASTKind::Identifier { name, symbol_idx } => (name, symbol_idx),
                         _ => unreachable!(),
@@ -427,7 +427,7 @@ impl Sema {
             };
 
             self.symbols.push(Symbol {
-                type_,
+                ty,
                 constant: false,
             });
             self.scopes.define(name, self.symbols.len() - 1);

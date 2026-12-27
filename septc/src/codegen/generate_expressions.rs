@@ -40,7 +40,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                     .variables
                     .get(idx)
                     .ok_or_else(|| CodeGenError::new("unknown variable storage"))?;
-                let llvm_type = self.get_llvm_type(&node.resolved_type)?;
+                let llvm_type = self.get_llvm_type(&node.resolved_ty)?;
                 let value = self
                     .builder
                     .build_load(llvm_type, pointer, "load")
@@ -52,7 +52,7 @@ impl<'ctx> CodeGenerator<'ctx> {
             }
             ASTKind::UnaryExpression { expr, op } => self.generate_unary(expr, *op, symbols),
             ASTKind::BinaryExpression { lhs, rhs, op } => {
-                self.generate_binary(lhs, rhs, *op, &node.resolved_type, symbols)
+                self.generate_binary(lhs, rhs, *op, &node.resolved_ty, symbols)
             }
             ASTKind::VarAssignmentExpression { var, expr } => {
                 let idx = match &var.kind {
@@ -73,7 +73,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                 Ok(value)
             }
             ASTKind::FunctionCall { expr, params } => {
-                self.generate_function_call(expr, params, &node.resolved_type, symbols)
+                self.generate_function_call(expr, params, &node.resolved_ty, symbols)
             }
             _ => Err(CodeGenError::new(format!(
                 "unsupported expression kind: {:?}",
@@ -128,7 +128,7 @@ impl<'ctx> CodeGenerator<'ctx> {
         let rhs_value = self.generate_expr_ir(rhs, symbols)?;
 
         if op == TokenKind::Plus
-            && (lhs.resolved_type == Type::String || rhs.resolved_type == Type::String)
+            && (lhs.resolved_ty == Type::String || rhs.resolved_ty == Type::String)
         {
             let lhs_ptr = match lhs_value {
                 BasicValueEnum::PointerValue(value) => value,

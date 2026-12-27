@@ -22,9 +22,9 @@ impl Sema {
     pub fn new() -> Self {
         let scopes = ScopeStack::new();
         let symbols: Vec<Symbol> = vec![Symbol {
-            type_: Type::Function {
-                ret_type: Box::new(Type::VoidType),
-                param_type: vec![Type::String],
+            ty: Type::Function {
+                return_ty: Box::new(Type::VoidType),
+                param_types: vec![Type::String],
             },
             constant: true,
         }];
@@ -56,7 +56,7 @@ impl Sema {
     }
 
     /// resolves a built-in type name.
-    pub(super) fn lookup_type(&self, name: &str) -> Option<Type> {
+    pub(super) fn lookup_ty(&self, name: &str) -> Option<Type> {
         self.types.get(name).cloned()
     }
 

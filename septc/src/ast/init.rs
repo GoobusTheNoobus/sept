@@ -14,7 +14,7 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -25,7 +25,7 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -38,7 +38,7 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -49,7 +49,7 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -62,7 +62,7 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -82,7 +82,7 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -104,7 +104,7 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -124,7 +124,7 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -146,7 +146,7 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -160,7 +160,7 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -174,7 +174,7 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -185,14 +185,14 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
     /// creates a variable declaration AST node.
     pub fn var_declaration(
         var: ASTNode,
-        type_: Option<ASTNode>,
+        ty: Option<ASTNode>,
         expr: ASTNode,
         constant: bool,
         start: usize,
@@ -202,14 +202,14 @@ impl ASTNode {
         Self {
             kind: ASTKind::VarDeclarationStatement {
                 var: Box::new(var),
-                annotated_type: type_.map(Box::new),
+                annotated_type: ty.map(Box::new),
                 expr: Box::new(expr),
                 constant,
             },
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -222,7 +222,7 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -242,7 +242,7 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -250,7 +250,7 @@ impl ASTNode {
     pub fn func_def(
         expr: ASTNode,
         params: Vec<ASTNode>,
-        ret_type: Option<ASTNode>,
+        return_ty: Option<ASTNode>,
         body: Option<ASTNode>,
         start: usize,
         end: usize,
@@ -260,21 +260,21 @@ impl ASTNode {
             kind: ASTKind::FunctionDefinition {
                 expr: Box::new(expr),
                 params,
-                annotated_type: ret_type.map(Box::new),
+                annotated_type: return_ty.map(Box::new),
                 body: body.map(Box::new),
             },
 
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
     /// creates a function parameter AST node.
     pub fn func_param(
         expr: ASTNode,
-        type_: ASTNode,
+        ty: ASTNode,
         start: usize,
         end: usize,
         node_id: usize,
@@ -282,12 +282,12 @@ impl ASTNode {
         Self {
             kind: ASTKind::FunctionDefinitionParam {
                 expr: Box::new(expr),
-                type_: Box::new(type_),
+                ty: Box::new(ty),
             },
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 
@@ -298,7 +298,7 @@ impl ASTNode {
             start,
             end,
             node_id,
-            resolved_type: Type::Nope,
+            resolved_ty: Type::Nope,
         }
     }
 }

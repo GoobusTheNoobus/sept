@@ -9,8 +9,8 @@ pub enum Type {
     String,
 
     Function {
-        ret_type: Box<Type>,
-        param_type: Vec<Type>,
+        return_ty: Box<Type>,
+        param_types: Vec<Type>,
     },
 
     VoidType,
@@ -39,18 +39,18 @@ impl std::fmt::Display for Type {
                 write!(f, "void")
             }
             Self::Function {
-                ret_type,
-                param_type,
+                return_ty,
+                param_types: param_ty,
             } => {
                 let mut operand_name = String::new();
-                for i in 0..param_type.len() {
-                    operand_name += &param_type[i].to_string();
-                    if i != param_type.len() - 1 {
+                for i in 0..param_ty.len() {
+                    operand_name += &param_ty[i].to_string();
+                    if i != param_ty.len() - 1 {
                         operand_name += ", ";
                     }
                 }
 
-                write!(f, "({}) -> {}", operand_name, ret_type)
+                write!(f, "({}) -> {}", operand_name, return_ty)
             }
         }
     }

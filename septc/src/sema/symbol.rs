@@ -6,14 +6,14 @@ use std::collections::HashMap;
 /// represents a variable or function or any value attatched to an identifier name
 #[derive(Clone, Debug)]
 pub struct Symbol {
-    pub type_: Type,
+    pub ty: Type,
     pub constant: bool,
 }
 
 impl Symbol {
     /// creates a symbol with a type and mutability flag.
-    pub fn new(type_: Type, constant: bool) -> Self {
-        Self { type_, constant }
+    pub fn new(ty: Type, constant: bool) -> Self {
+        Self { ty, constant }
     }
 }
 
@@ -22,7 +22,7 @@ pub enum ScopeKind {
     #[default]
     Normal,
     Function {
-        ret_type: Type,
+        return_ty: Type,
     },
 }
 
@@ -111,10 +111,10 @@ impl ScopeStack {
     }
 
     /// finds the nearest enclosing function return type.
-    pub fn find_func_scope_ret_type(&self) -> Option<Type> {
+    pub fn find_function_return_ty(&self) -> Option<Type> {
         for scope in self.stack.iter().rev() {
-            if let ScopeKind::Function { ret_type } = &scope.kind {
-                return Some(ret_type.clone());
+            if let ScopeKind::Function { return_ty } = &scope.kind {
+                return Some(return_ty.clone());
             }
         }
 

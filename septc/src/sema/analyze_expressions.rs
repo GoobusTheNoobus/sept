@@ -9,22 +9,22 @@ use crate::{
 impl Sema {
     /// annotates an integer literal.
     pub(super) fn annotate_integer(&mut self, node: &mut ASTNode) {
-        node.resolved_type = Type::Integer;
+        node.resolved_ty = Type::Integer;
     }
 
     /// annotates a floating-point literal.
     pub(super) fn annotate_float(&mut self, node: &mut ASTNode) {
-        node.resolved_type = Type::Float;
+        node.resolved_ty = Type::Float;
     }
 
     /// annotates a boolean literal.
     pub(super) fn annotate_boolean(&mut self, node: &mut ASTNode) {
-        node.resolved_type = Type::Boolean;
+        node.resolved_ty = Type::Boolean;
     }
 
     /// annotates a string literal.
     pub(super) fn annotate_string(&mut self, node: &mut ASTNode) {
-        node.resolved_type = Type::String;
+        node.resolved_ty = Type::String;
     }
 
     /// resolves an identifier to a symbol or reports an error.
@@ -35,15 +35,15 @@ impl Sema {
         symbol_idx: &mut Option<usize>,
         filename: &str,
     ) {
-        if let Some(type_) = self.lookup_type(name) {
+        if let Some(ty) = self.lookup_ty(name) {
             self.report_error(
-                format!("expected value, found type '{}'", type_),
+                format!("expected value, found type '{}'", ty),
                 filename,
                 node.start,
                 node.end,
             );
         } else if let Some(lookup_idx) = self.scopes.lookup_all_scopes(name) {
-            node.resolved_type = self.symbols[lookup_idx].type_.clone();
+            node.resolved_ty = self.symbols[lookup_idx].ty.clone();
             *symbol_idx = Some(lookup_idx);
         } else {
             self.report_error(
@@ -67,7 +67,7 @@ impl Sema {
         self.annotate_node(lhs, filename);
         self.annotate_node(rhs, filename);
 
-        if lhs.resolved_type == Type::Nope || rhs.resolved_type == Type::Nope {
+        if lhs.resolved_ty == Type::Nope || rhs.resolved_ty == Type::Nope {
             return;
         }
 
@@ -76,12 +76,12 @@ impl Sema {
             || *op == TokenKind::Star
             || *op == TokenKind::Slash;
 
-        let is_numeric = (lhs.resolved_type == Type::Integer || lhs.resolved_type == Type::Float)
-            && (rhs.resolved_type == Type::Integer || rhs.resolved_type == Type::Float);
+        let is_numeric = (lhs.resolved_ty == Type::Integer || lhs.resolved_ty == Type::Float)
+            && (rhs.resolved_ty == Type::Integer || rhs.resolved_ty == Type::Float);
 
         if is_numeric && is_arith_op {
-            node.resolved_type =
-                if lhs.resolved_type == Type::Float && rhs.resolved_type == Type::Float {
+            node.resolved_ty =
+                if lhs.resolved_ty == Type::Float && rhs.resolved_ty == Type::Float {
                     Type::Float
                 } else {
                     Type::Integer
@@ -99,16 +99,16 @@ impl Sema {
         }
 
         let is_logical_op = *op == TokenKind::AndAnd || *op == TokenKind::OrOr;
-        let is_boolean = lhs.resolved_type == Type::Boolean && rhs.resolved_type == Type::Boolean;
+        let is_boolean = lhs.resolved_ty == Type::Boolean && rhs.resolved_ty == Type::Boolean;
 
         if is_logical_op && is_boolean {
-            node.resolved_type = Type::Boolean;
+            node.resolved_ty = Type::Boolean;
             return;
         }
 
         let is_comparison_equality = *op == TokenKind::EqualEqual || *op == TokenKind::BangEqual;
         if is_comparison_equality {
-            node.resolved_type = Type::Boolean;
+            node.resolved_ty = Type::Boolean;
             return;
         }
 
@@ -117,15 +117,15 @@ impl Sema {
             || *op == TokenKind::MoreEqual
             || *op == TokenKind::MoreThan;
         if is_comparison_relation && is_numeric {
-            node.resolved_type = Type::Boolean;
+            node.resolved_ty = Type::Boolean;
             return;
         }
 
-        let is_string_concat = (lhs.resolved_type == Type::String
-            || rhs.resolved_type == Type::String)
+        let is_string_concat = (lhs.resolved_ty == Type::String
+            || rhs.resolved_ty == Type::String)
             && *op == TokenKind::Plus;
         if is_string_concat {
-            node.resolved_type = Type::String;
+            node.resolved_ty = Type::String;
             return;
         }
 
@@ -133,8 +133,8 @@ impl Sema {
             format!(
                 "unsupported binary expression '{}' for operands '{}' and '{}'",
                 op.as_operator_string(),
-                lhs.resolved_type,
-                rhs.resolved_type
+                lhs.resolved_ty,
+                rhs.resolved_ty
             ),
             filename,
             node.start,
@@ -151,16 +151,16 @@ impl Sema {
         filename: &str,
     ) {
         self.annotate_node(expr, filename);
-        if expr.resolved_type == Type::Nope {
+        if expr.resolved_ty == Type::Nope {
             return;
         }
 
-        let is_numeric = expr.resolved_type == Type::Integer || expr.resolved_type == Type::Float;
+        let is_numeric = expr.resolved_ty == Type::Integer || expr.resolved_ty == Type::Float;
         let is_sign_op = *op == TokenKind::Plus || *op == TokenKind::Minus;
-        let is_boolean = expr.resolved_type == Type::Boolean;
+        let is_boolean = expr.resolved_ty == Type::Boolean;
 
         if is_numeric && is_sign_op || is_boolean && *op == TokenKind::Bang {
-            node.resolved_type = expr.resolved_type.clone();
+            node.resolved_ty = expr.resolved_ty.clone();
             return;
         }
 
@@ -168,7 +168,7 @@ impl Sema {
             format!(
                 "unsupported unary expression '{}', of operand '{}'",
                 op.as_operator_string(),
-                expr.resolved_type,
+                expr.resolved_ty,
             ),
             filename,
             node.start,
@@ -186,18 +186,18 @@ impl Sema {
     ) {
         self.annotate_node(expr, filename);
 
-        if expr.resolved_type == Type::Nope {
+        if expr.resolved_ty == Type::Nope {
             return;
         }
 
-        let (function_ret, function_param) = match &expr.resolved_type {
+        let (function_return_ty, function_param_tys) = match &expr.resolved_ty {
             Type::Function {
-                ret_type,
-                param_type,
+                return_ty: ret_type,
+                param_types: param_type,
             } => (ret_type, param_type),
             _ => {
                 self.report_error(
-                    format!("value of type '{}' cannot be called", expr.resolved_type),
+                    format!("value of type '{}' cannot be called", expr.resolved_ty),
                     filename,
                     expr.start,
                     expr.end,
@@ -206,13 +206,13 @@ impl Sema {
             }
         };
 
-        node.resolved_type = (**function_ret).clone();
+        node.resolved_ty = (**function_return_ty).clone();
 
-        if params.len() != function_param.len() {
+        if params.len() != function_param_tys.len() {
             self.report_error(
                 format!(
                     "expected {} parameters, found {}",
-                    function_param.len(),
+                    function_param_tys.len(),
                     params.len()
                 ),
                 filename,
@@ -224,17 +224,17 @@ impl Sema {
 
         for (index, param) in params.iter_mut().enumerate() {
             self.annotate_node(param, filename);
-            let param_type = param.resolved_type.clone();
+            let param_type = param.resolved_ty.clone();
 
             if param_type == Type::Nope {
                 continue;
             }
 
-            if param_type != function_param[index] {
+            if param_type != function_param_tys[index] {
                 self.report_error(
                     format!(
                         "cannot assign '{}' to parameter of type '{}'",
-                        param_type, function_param[index]
+                        param_type, function_param_tys[index]
                     ),
                     filename,
                     param.start,

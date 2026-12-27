@@ -64,11 +64,11 @@ impl Parser {
 
         self.expect(TokenKind::RightParenth, "')'");
 
-        let mut ret_annotated_type: Option<ASTNode> = None;
+        let mut return_annotated_ty: Option<ASTNode> = None;
         if self.peek().kind == TokenKind::Arrow {
             self.next();
 
-            ret_annotated_type = Some(self.parse_typename());
+            return_annotated_ty = Some(self.parse_typename());
         }
 
         let mut body: Option<ASTNode> = None;
@@ -83,7 +83,7 @@ impl Parser {
         ASTNode::func_def(
             func,
             params,
-            ret_annotated_type,
+            return_annotated_ty,
             body,
             start,
             end,
@@ -231,10 +231,10 @@ impl Parser {
         }
 
         // type annotation
-        let mut type_: Option<ASTNode> = None;
+        let mut ty: Option<ASTNode> = None;
         if self.peek().kind == TokenKind::Colon {
             self.next(); // skip :
-            type_ = Some(self.parse_typename());
+            ty = Some(self.parse_typename());
         }
 
         self.expect(TokenKind::Equal, "'='");
@@ -244,7 +244,7 @@ impl Parser {
 
         self.expect_semicolon();
 
-        ASTNode::var_declaration(left, type_, right, constant, start, end, self.next_id())
+        ASTNode::var_declaration(left, ty, right, constant, start, end, self.next_id())
     }
 
     /// parses a block of statements.
