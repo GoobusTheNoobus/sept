@@ -323,6 +323,6 @@ impl Parser {
 
         self.next();
 
-        ASTNode::identifier(&token.text, token.start, token.end, self.next_id())
+        ASTNode::type_name(&token.text, token.start, token.end, self.next_id())
     }
 }

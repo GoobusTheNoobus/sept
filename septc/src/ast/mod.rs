@@ -24,6 +24,9 @@ pub enum ASTKind {
         name: String,
         symbol_idx: Option<usize>,
     },
+    TypeName {
+        name: String,
+    },
     LogStatement {
         expr: Box<ASTNode>,
     },

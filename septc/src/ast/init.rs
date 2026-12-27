@@ -178,6 +178,19 @@ impl ASTNode {
         }
     }
 
+    /// creates a type-name AST node.
+    pub fn type_name(name: &str, start: usize, end: usize, node_id: usize) -> Self {
+        Self {
+            kind: ASTKind::TypeName {
+                name: name.to_string(),
+            },
+            start,
+            end,
+            node_id,
+            resolved_ty: Type::Nope,
+        }
+    }
+
     /// creates an empty block AST node.
     pub fn block(start: usize, end: usize, node_id: usize) -> Self {
         Self {

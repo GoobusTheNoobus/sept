@@ -32,8 +32,8 @@ mod tests {
                     kind => panic!("expected identifier, found {kind:?}"),
                 }
                 match &annotated_type.as_ref().unwrap().kind {
-                    ASTKind::Identifier { name, .. } => assert_eq!(name, "int"),
-                    kind => panic!("expected type identifier, found {kind:?}"),
+                    ASTKind::TypeName { name } => assert_eq!(name, "int"),
+                    kind => panic!("expected type name, found {kind:?}"),
                 }
                 match &expr.kind {
                     ASTKind::Integer { value } => assert_eq!(*value, 42),

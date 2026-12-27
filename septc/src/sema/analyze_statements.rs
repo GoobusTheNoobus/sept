@@ -116,7 +116,7 @@ impl Sema {
 
             if let Some(ty_node) = annotated_type {
                 let typename = match &ty_node.kind {
-                    ASTKind::Identifier { name, .. } => name,
+                    ASTKind::TypeName { name } => name,
                     _ => unreachable!(),
                 };
 
@@ -276,7 +276,7 @@ impl Sema {
             };
 
             let typename = match &ty.kind {
-                ASTKind::Identifier { name, .. } => name,
+                ASTKind::TypeName { name } => name,
                 _ => unreachable!(),
             };
 
@@ -296,7 +296,7 @@ impl Sema {
 
         let return_ty = match annotated_type {
             Some(type_node) => match &type_node.kind {
-                ASTKind::Identifier { name, .. } => match self.lookup_ty(name) {
+                ASTKind::TypeName { name } => match self.lookup_ty(name) {
                     Some(resolved_ty) => resolved_ty,
                     None => {
                         self.report_error(
