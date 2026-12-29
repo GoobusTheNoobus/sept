@@ -7,7 +7,7 @@ use inkwell::{
 
 use crate::{
     ast::{ASTKind, ASTNode},
-    codegen::generator::{CodeGenError, CodeGenerator},
+    codegen::generator::{CodeGenError, CodeGenerator, PanicKind},
     parse::token::TokenKind,
     sema::{sema_type::Type, symbol::Symbol},
 };
@@ -158,7 +158,23 @@ impl<'ctx> CodeGenerator<'ctx> {
                     TokenKind::Plus => self.builder.build_int_add(lhs, rhs, "add"),
                     TokenKind::Minus => self.builder.build_int_sub(lhs, rhs, "sub"),
                     TokenKind::Star => self.builder.build_int_mul(lhs, rhs, "mul"),
-                    TokenKind::Slash => self.builder.build_int_signed_div(lhs, rhs, "div"),
+                    TokenKind::Slash => {
+                        let is_zero = self
+                            .builder
+                            .build_int_compare(
+                                inkwell::IntPredicate::EQ,
+                                rhs,
+                                rhs.get_type().const_zero(),
+                                "division_by_zero",
+                            )
+                            .map_err(|err| CodeGenError::new(err.to_string()))?;
+                        self.panic_if(
+                            is_zero,
+                            "division_by_zero",
+                            PanicKind::DivisionByZero,
+                        )?;
+                        self.builder.build_int_signed_div(lhs, rhs, "div")
+                    }
                     TokenKind::AndAnd => self.builder.build_and(lhs, rhs, "and"),
                     TokenKind::OrOr => self.builder.build_or(lhs, rhs, "or"),
                     TokenKind::EqualEqual => {
@@ -207,11 +223,27 @@ impl<'ctx> CodeGenerator<'ctx> {
                     .build_float_mul(lhs, rhs, "fmul")
                     .map_err(|err| CodeGenError::new(err.to_string()))?
                     .into()),
-                TokenKind::Slash => Ok(self
-                    .builder
-                    .build_float_div(lhs, rhs, "fdiv")
-                    .map_err(|err| CodeGenError::new(err.to_string()))?
-                    .into()),
+                TokenKind::Slash => {
+                    let is_zero = self
+                        .builder
+                        .build_float_compare(
+                            inkwell::FloatPredicate::OEQ,
+                            rhs,
+                            rhs.get_type().const_zero(),
+                            "division_by_zero",
+                        )
+                        .map_err(|err| CodeGenError::new(err.to_string()))?;
+                    self.panic_if(
+                        is_zero,
+                        "division_by_zero",
+                        PanicKind::DivisionByZero,
+                    )?;
+                    Ok(self
+                        .builder
+                        .build_float_div(lhs, rhs, "fdiv")
+                        .map_err(|err| CodeGenError::new(err.to_string()))?
+                        .into())
+                }
                 TokenKind::EqualEqual => Ok(self
                     .builder
                     .build_float_compare(inkwell::FloatPredicate::OEQ, lhs, rhs, "feq")
@@ -386,6 +418,26 @@ impl<'ctx> CodeGenerator<'ctx> {
             BasicValueEnum::IntValue(index) => index,
             _ => return Err(CodeGenError::new("array index is not an integer")),
         };
+        let length = match &expr.resolved_ty {
+            Type::Array { lens, .. } => lens
+                .first()
+                .and_then(|length| *length)
+                .ok_or_else(|| CodeGenError::new("array length is not known at compile time"))?,
+            _ => return Err(CodeGenError::new("subscripted expression is not an array")),
+        };
+        let in_bounds = self.builder
+            .build_int_compare(
+                inkwell::IntPredicate::ULT,
+                index,
+                index.get_type().const_int(length as u64, false),
+                "array_index_in_bounds",
+            )
+            .map_err(|err| CodeGenError::new(err.to_string()))?;
+        let out_of_bounds = self
+            .builder
+            .build_not(in_bounds, "array_index_out_of_bounds")
+            .map_err(|err| CodeGenError::new(err.to_string()))?;
+        self.panic_if(out_of_bounds, "array_bounds", PanicKind::ArrayBounds)?;
         let zero = self.context.i32_type().const_zero();
         unsafe {
             self.builder.build_gep(

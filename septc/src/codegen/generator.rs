@@ -17,6 +17,12 @@ use crate::{
     sema::{sema_type::Type, symbol::Symbol},
 };
 
+#[derive(Clone, Copy)]
+pub(super) enum PanicKind {
+    DivisionByZero,
+    ArrayBounds,
+}
+
 /// errors are not handled through a list of diagnostics, since code generation is meant to process error-free code
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CodeGenError {
@@ -52,6 +58,7 @@ pub struct CodeGenerator<'ctx> {
     pub(super) functions: HashMap<usize, FunctionValue<'ctx>>,
     pub(super) function_names: HashMap<usize, String>,
     pub(super) current_function: Option<FunctionValue<'ctx>>,
+    pub(super) panic_functions: HashMap<&'static str, FunctionValue<'ctx>>,
     pub(super) string_counter: usize,
 }
 
@@ -66,6 +73,7 @@ impl<'ctx> CodeGenerator<'ctx> {
             functions: HashMap::new(),
             function_names: HashMap::new(),
             current_function: None,
+            panic_functions: HashMap::new(),
             string_counter: 0,
         }
     }
@@ -90,6 +98,7 @@ impl<'ctx> CodeGenerator<'ctx> {
         symbols: &[Symbol],
     ) -> Result<(), CodeGenError> {
         self.declare_functions(program, symbols)?;
+        self.declare_panic_functions()?;
 
         let main_type = self.context.i32_type().fn_type(&[], false);
         let main = self.module.add_function("main", main_type, None);
@@ -143,6 +152,75 @@ impl<'ctx> CodeGenerator<'ctx> {
         } else {
             self.module.add_function(name, function_type, None)
         }
+    }
+
+    pub(super) fn declare_panic_functions(
+        &mut self,
+    ) -> Result<(), CodeGenError> {
+        self.generate_panic_function("sept.panic_div_by_zero")?;
+        self.generate_panic_function("sept.panic_out_of_bounds")?;
+        Ok(())
+    }
+
+    fn generate_panic_function(
+        &mut self,
+        name: &'static str,
+    ) -> Result<(), CodeGenError> {
+        let panic = self.module.add_function(
+            name,
+            self.context.void_type().fn_type(&[], false),
+            Some(inkwell::module::Linkage::Internal),
+        );
+        let entry = self.context.append_basic_block(panic, "entry");
+        self.builder.position_at_end(entry);
+        let abort = self.get_or_declare_function(
+            "abort",
+            self.context.void_type().fn_type(&[], false),
+        );
+        self.builder
+            .build_call(abort, &[], "abort")
+            .map_err(|err| CodeGenError::new(err.to_string()))?;
+        self.builder
+            .build_unreachable()
+            .map_err(|err| CodeGenError::new(err.to_string()))?;
+        self.panic_functions.insert(name, panic);
+        Ok(())
+    }
+
+    pub(super) fn panic_if(
+        &mut self,
+        condition: inkwell::values::IntValue<'ctx>,
+        name: &str,
+        panic_kind: PanicKind,
+    ) -> Result<(), CodeGenError> {
+        let panic_name = match panic_kind {
+            PanicKind::DivisionByZero => "sept.panic_div_by_zero",
+            PanicKind::ArrayBounds => "sept.panic_out_of_bounds",
+        };
+        let panic = self
+            .panic_functions
+            .get(panic_name)
+            .copied()
+            .ok_or_else(|| CodeGenError::new("panic function was not generated"))?;
+        let function = self
+            .current_function
+            .ok_or_else(|| CodeGenError::new("panic check outside of a function"))?;
+        let panic_block = self.context.append_basic_block(function, &format!("{name}_panic"));
+        let continue_block = self
+            .context
+            .append_basic_block(function, &format!("{name}_continue"));
+        self.builder
+            .build_conditional_branch(condition, panic_block, continue_block)
+            .map_err(|err| CodeGenError::new(err.to_string()))?;
+        self.builder.position_at_end(panic_block);
+        self.builder
+            .build_call(panic, &[], "panic")
+            .map_err(|err| CodeGenError::new(err.to_string()))?;
+        self.builder
+            .build_unreachable()
+            .map_err(|err| CodeGenError::new(err.to_string()))?;
+        self.builder.position_at_end(continue_block);
+        Ok(())
     }
 
     pub(super) fn get_llvm_type(&self, ty: &Type) -> Result<BasicTypeEnum<'ctx>, CodeGenError> {

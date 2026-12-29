@@ -79,4 +79,20 @@ mod tests {
         assert!(ir.contains("getelementptr [2 x [2 x i32]]"));
         assert!(ir.contains("getelementptr [2 x i32]"));
     }
+
+    #[test]
+    fn generates_panic_checks_for_division_and_array_bounds() {
+        let ir = generate(
+            "func divide(value: int) -> int { return 10 / value; } func divide_float(value: float) -> float { return 10.0 / value; } func lookup(index: int) -> int { var values = [1, 2]; return values[index]; }",
+        );
+
+        assert!(ir.contains("sept.panic_div_by_zero"));
+        assert!(ir.contains("sept.panic_out_of_bounds"));
+        assert!(ir.contains("call void @sept.panic_div_by_zero()"));
+        assert!(ir.contains("call void @sept.panic_out_of_bounds()"));
+        assert!(ir.contains("icmp eq i32"));
+        assert!(ir.contains("icmp ult i32"));
+        assert!(ir.contains("fcmp oeq double"));
+        assert!(ir.contains("@abort"));
+    }
 }

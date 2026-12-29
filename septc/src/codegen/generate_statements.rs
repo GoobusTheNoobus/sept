@@ -182,7 +182,10 @@ impl<'ctx> CodeGenerator<'ctx> {
                     .is_some_and(|block| !self.basic_block_is_terminated(block))
                 {
                     let return_ty = match &symbols[symbol_idx].ty {
-                        Type::Function { return_ty: ret_type, .. } => ret_type.as_ref(),
+                        Type::Function {
+                            return_ty: ret_type,
+                            ..
+                        } => ret_type.as_ref(),
                         _ => &Type::VoidType,
                     };
                     if *return_ty == Type::VoidType || *return_ty == Type::Nope {
@@ -331,7 +334,9 @@ impl<'ctx> CodeGenerator<'ctx> {
 
             self.builder.position_at_end(then_block);
             self.generate_stm_ir(if_block, symbols)?;
-            if !self.basic_block_is_terminated(then_block) {
+            if let Some(current_block) = self.current_block()
+                && !self.basic_block_is_terminated(current_block)
+            {
                 self.builder
                     .build_unconditional_branch(merge_block)
                     .map_err(|err| CodeGenError::new(err.to_string()))?;
@@ -339,7 +344,9 @@ impl<'ctx> CodeGenerator<'ctx> {
 
             self.builder.position_at_end(else_entry);
             self.generate_stm_ir(else_block.unwrap(), symbols)?;
-            if !self.basic_block_is_terminated(else_entry) {
+            if let Some(current_block) = self.current_block()
+                && !self.basic_block_is_terminated(current_block)
+            {
                 self.builder
                     .build_unconditional_branch(merge_block)
                     .map_err(|err| CodeGenError::new(err.to_string()))?;
@@ -351,7 +358,9 @@ impl<'ctx> CodeGenerator<'ctx> {
 
             self.builder.position_at_end(then_block);
             self.generate_stm_ir(if_block, symbols)?;
-            if !self.basic_block_is_terminated(then_block) {
+            if let Some(current_block) = self.current_block()
+                && !self.basic_block_is_terminated(current_block)
+            {
                 self.builder
                     .build_unconditional_branch(merge_block)
                     .map_err(|err| CodeGenError::new(err.to_string()))?;

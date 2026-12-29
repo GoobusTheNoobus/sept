@@ -1,0 +1,8 @@
+func main() 
+{
+  var zero = 0;
+  log 4 / zero;
+}
+
+main();
+
