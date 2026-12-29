@@ -1,5 +1,6 @@
 //! provides low level machine code generation through LLVM
 
+use core::fmt;
 use std::collections::HashMap;
 
 use inkwell::{
@@ -137,11 +138,6 @@ impl<'ctx> CodeGenerator<'ctx> {
             .map_err(|err| CodeGenError::new(err.to_string()))
     }
 
-    /// formats the generated LLVM module as text.
-    pub fn to_string(&self) -> String {
-        self.module.print_to_string().to_string()
-    }
-
     pub(super) fn get_or_declare_function(
         &mut self,
         name: &str,
@@ -253,5 +249,11 @@ impl<'ctx> CodeGenerator<'ctx> {
 
     pub(super) fn basic_block_is_terminated(&self, block: BasicBlock<'ctx>) -> bool {
         block.get_terminator().is_some()
+    }
+}
+
+impl fmt::Display for CodeGenerator<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.module.print_to_string().to_string())
     }
 }

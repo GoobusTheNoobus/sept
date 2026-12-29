@@ -229,7 +229,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                         ..
                     } => *idx,
                     n => {
-                        return Err(CodeGenError::new(&format!(
+                        return Err(CodeGenError::new(format!(
                             "invalid variable declaration: {:#?}",
                             n
                         )));

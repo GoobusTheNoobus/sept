@@ -168,11 +168,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                                 "division_by_zero",
                             )
                             .map_err(|err| CodeGenError::new(err.to_string()))?;
-                        self.panic_if(
-                            is_zero,
-                            "division_by_zero",
-                            PanicKind::DivisionByZero,
-                        )?;
+                        self.panic_if(is_zero, "division_by_zero", PanicKind::DivisionByZero)?;
                         self.builder.build_int_signed_div(lhs, rhs, "div")
                     }
                     TokenKind::AndAnd => self.builder.build_and(lhs, rhs, "and"),
@@ -233,11 +229,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                             "division_by_zero",
                         )
                         .map_err(|err| CodeGenError::new(err.to_string()))?;
-                    self.panic_if(
-                        is_zero,
-                        "division_by_zero",
-                        PanicKind::DivisionByZero,
-                    )?;
+                    self.panic_if(is_zero, "division_by_zero", PanicKind::DivisionByZero)?;
                     Ok(self
                         .builder
                         .build_float_div(lhs, rhs, "fdiv")
@@ -367,10 +359,9 @@ impl<'ctx> CodeGenerator<'ctx> {
                 .map_err(|err| CodeGenError::new(err.to_string()))?;
         }
 
-        Ok(self
-            .builder
+        self.builder
             .build_load(array_type, allocation, "array_literal_value")
-            .map_err(|err| CodeGenError::new(err.to_string()))?)
+            .map_err(|err| CodeGenError::new(err.to_string()))
     }
 
     fn generate_array_pointer(
@@ -425,7 +416,8 @@ impl<'ctx> CodeGenerator<'ctx> {
                 .ok_or_else(|| CodeGenError::new("array length is not known at compile time"))?,
             _ => return Err(CodeGenError::new("subscripted expression is not an array")),
         };
-        let in_bounds = self.builder
+        let in_bounds = self
+            .builder
             .build_int_compare(
                 inkwell::IntPredicate::ULT,
                 index,

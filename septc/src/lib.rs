@@ -129,7 +129,7 @@ pub fn compile(
     }
 
     if print_ir {
-        println!("{}", codegen.to_string());
+        println!("{}", codegen);
     }
 
     let output = Path::new(filename).with_extension("o");
@@ -171,7 +171,7 @@ pub fn evaluate(source: &str, filename: &str, sema: &mut Sema) -> Result<(), Eva
         )]));
     }
     if let Err(err) = codegen.verify() {
-        println!("{}", codegen.to_string());
+        println!("{}", codegen);
         return Err(EvaluationError::CompilationError(vec![Diagnostic::new(
             format!("generated invalid LLVM IR: {err}"),
             filename,
@@ -180,7 +180,7 @@ pub fn evaluate(source: &str, filename: &str, sema: &mut Sema) -> Result<(), Eva
         )]));
     }
 
-    println!("{}", codegen.to_string());
+    println!("{}", codegen);
 
     Ok(())
 }
