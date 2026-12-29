@@ -154,18 +154,13 @@ impl<'ctx> CodeGenerator<'ctx> {
         }
     }
 
-    pub(super) fn declare_panic_functions(
-        &mut self,
-    ) -> Result<(), CodeGenError> {
+    pub(super) fn declare_panic_functions(&mut self) -> Result<(), CodeGenError> {
         self.generate_panic_function("sept.panic_div_by_zero")?;
         self.generate_panic_function("sept.panic_out_of_bounds")?;
         Ok(())
     }
 
-    fn generate_panic_function(
-        &mut self,
-        name: &'static str,
-    ) -> Result<(), CodeGenError> {
+    fn generate_panic_function(&mut self, name: &'static str) -> Result<(), CodeGenError> {
         let panic = self.module.add_function(
             name,
             self.context.void_type().fn_type(&[], false),
@@ -173,10 +168,8 @@ impl<'ctx> CodeGenerator<'ctx> {
         );
         let entry = self.context.append_basic_block(panic, "entry");
         self.builder.position_at_end(entry);
-        let abort = self.get_or_declare_function(
-            "abort",
-            self.context.void_type().fn_type(&[], false),
-        );
+        let abort =
+            self.get_or_declare_function("abort", self.context.void_type().fn_type(&[], false));
         self.builder
             .build_call(abort, &[], "abort")
             .map_err(|err| CodeGenError::new(err.to_string()))?;
@@ -205,7 +198,9 @@ impl<'ctx> CodeGenerator<'ctx> {
         let function = self
             .current_function
             .ok_or_else(|| CodeGenError::new("panic check outside of a function"))?;
-        let panic_block = self.context.append_basic_block(function, &format!("{name}_panic"));
+        let panic_block = self
+            .context
+            .append_basic_block(function, &format!("{name}_panic"));
         let continue_block = self
             .context
             .append_basic_block(function, &format!("{name}_continue"));
