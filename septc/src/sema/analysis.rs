@@ -82,6 +82,13 @@ impl Sema {
             ASTKind::Float { .. } => self.annotate_float(node),
             ASTKind::Boolean { .. } => self.annotate_boolean(node),
             ASTKind::String { .. } => self.annotate_string(node),
+            ASTKind::ArrayLiteral { elements } => {
+                self.annotate_array_literal(node, elements, filename)
+            }
+            ASTKind::SubscriptExpression { expr, index } => {
+                self.annotate_subscript(node, expr, index, filename)
+            }
+            ASTKind::TypeName { .. } => {}
             ASTKind::Identifier { name, symbol_idx } => {
                 self.annotate_identifier(node, name, symbol_idx, filename)
             }

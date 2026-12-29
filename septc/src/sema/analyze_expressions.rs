@@ -27,6 +27,118 @@ impl Sema {
         node.resolved_ty = Type::String;
     }
 
+    /// infers a fixed-size array type from a non-empty array literal.
+    pub(super) fn annotate_array_literal(
+        &mut self,
+        node: &mut ASTNode,
+        elements: &mut [ASTNode],
+        filename: &str,
+    ) {
+        if elements.is_empty() {
+            self.report_error(
+                "array literals must contain at least one element",
+                filename,
+                node.start,
+                node.end,
+            );
+            return;
+        }
+
+        for element in elements.iter_mut() {
+            self.annotate_node(element, filename);
+        }
+
+        let element_type = elements[0].resolved_ty.clone();
+        if element_type == Type::Nope {
+            return;
+        }
+        if let Some(mismatched) = elements
+            .iter()
+            .find(|element| element.resolved_ty != element_type)
+        {
+            self.report_error(
+                format!(
+                    "array element type '{}' does not match '{}'",
+                    mismatched.resolved_ty, element_type
+                ),
+                filename,
+                mismatched.start,
+                mismatched.end,
+            );
+            return;
+        }
+
+        let mut lens = vec![Some(elements.len())];
+        let base_type = match element_type {
+            Type::Array {
+                ty,
+                lens: element_lens,
+            } => {
+                lens.extend(element_lens);
+                *ty
+            }
+            ty => ty,
+        };
+        node.resolved_ty = Type::Array {
+            ty: Box::new(base_type),
+            lens,
+        };
+    }
+
+    /// validates and annotates an array lookup.
+    pub(super) fn annotate_subscript(
+        &mut self,
+        node: &mut ASTNode,
+        expr: &mut ASTNode,
+        index: &mut ASTNode,
+        filename: &str,
+    ) {
+        self.annotate_node(expr, filename);
+        self.annotate_node(index, filename);
+        if expr.resolved_ty == Type::Nope || index.resolved_ty == Type::Nope {
+            return;
+        }
+        if index.resolved_ty != Type::Integer {
+            self.report_error(
+                format!("array index must be 'int', found '{}'", index.resolved_ty),
+                filename,
+                index.start,
+                index.end,
+            );
+            return;
+        }
+
+        let Type::Array { ty, lens } = &expr.resolved_ty else {
+            self.report_error(
+                format!("cannot subscript value of type '{}'", expr.resolved_ty),
+                filename,
+                expr.start,
+                expr.end,
+            );
+            return;
+        };
+        if let (Some(Some(length)), ASTKind::Integer { value }) = (lens.first(), &index.kind)
+            && (*value < 0 || *value as usize >= *length)
+        {
+            self.report_error(
+                format!("array index {value} is outside the array length {length}"),
+                filename,
+                index.start,
+                index.end,
+            );
+            return;
+        }
+
+        node.resolved_ty = if lens.len() > 1 {
+            Type::Array {
+                ty: ty.clone(),
+                lens: lens[1..].to_vec(),
+            }
+        } else {
+            (**ty).clone()
+        };
+    }
+
     /// resolves an identifier to a symbol or reports an error.
     pub(super) fn annotate_identifier(
         &mut self,

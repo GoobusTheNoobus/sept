@@ -39,6 +39,29 @@ mod tests {
     }
 
     #[test]
+    fn lexes_delimiters_and_brackets() {
+        let tokens = lex(",()[]{};:->").unwrap();
+        let kinds: Vec<TokenKind> = tokens.iter().map(|token| token.kind).collect();
+
+        assert_eq!(
+            kinds,
+            vec![
+                TokenKind::Comma,
+                TokenKind::LeftParenth,
+                TokenKind::RightParenth,
+                TokenKind::LeftBracket,
+                TokenKind::RightBracket,
+                TokenKind::LeftBrace,
+                TokenKind::RightBrace,
+                TokenKind::Semicolon,
+                TokenKind::Colon,
+                TokenKind::Arrow,
+                TokenKind::EndOfFile,
+            ]
+        );
+    }
+
+    #[test]
     fn lexes_strings_with_escape_sequences() {
         let tokens = lex(r#"log "hello\nworld \\ \"sept\"";"#).unwrap();
         let string = tokens

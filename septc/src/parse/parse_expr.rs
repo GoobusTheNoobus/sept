@@ -1,7 +1,7 @@
 //! parsing helpers for sept expressions and type names.
 
 use crate::Diagnostic;
-use crate::ast::{ASTKind, ASTNode};
+use crate::ast::{ASTKind, ASTNode, TypeNameKind};
 use crate::parse::parser::Parser;
 use crate::parse::token::TokenKind;
 
@@ -187,10 +187,21 @@ impl Parser {
         let mut expr = self.parse_primary();
 
         // using a while loop, we allow chaining like  `get_func()()`
-        while !self.end() && self.peek().kind == TokenKind::LeftParenth {
+        while !self.end()
+            && (self.peek().kind == TokenKind::LeftParenth
+                || self.peek().kind == TokenKind::LeftBracket)
+        {
             let start = expr.start;
 
-            // consume '('
+            if self.peek().kind == TokenKind::LeftBracket {
+                self.next();
+                let index = self.parse_expr();
+                self.expect(TokenKind::RightBracket, "']'");
+                let end = self.peek_previous().map_or(index.end, |token| token.end);
+                expr = ASTNode::subscript(expr, index, start, end, self.next_id());
+                continue;
+            }
+
             self.next();
 
             let mut params: Vec<ASTNode> = vec![];
@@ -291,6 +302,21 @@ impl Parser {
                 expr
             }
 
+            TokenKind::LeftBracket => {
+                self.next();
+                let mut elements = Vec::new();
+                while !self.end() && self.peek().kind != TokenKind::RightBracket {
+                    elements.push(self.parse_expr());
+                    if self.peek().kind == TokenKind::RightBracket {
+                        break;
+                    }
+                    self.expect(TokenKind::Comma, "','");
+                }
+                self.expect(TokenKind::RightBracket, "']'");
+                let end = self.peek_previous().map_or(start, |token| token.end);
+                ASTNode::array_literal(elements, start, end, self.next_id())
+            }
+
             _ => {
                 let text = self.next().repr();
 
@@ -308,6 +334,7 @@ impl Parser {
     /// parses an annotated type name.
     pub(super) fn parse_typename(&mut self) -> ASTNode {
         let token = self.peek();
+        let start = token.start;
 
         if token.kind != TokenKind::Identifier {
             self.diagnostics.push(Diagnostic::new(
@@ -323,6 +350,25 @@ impl Parser {
 
         self.next();
 
-        ASTNode::type_name(&token.text, token.start, token.end, self.next_id())
+        let mut ty_kind = TypeNameKind::Normal(token.text.clone());
+
+        while !self.end() && self.peek().kind == TokenKind::LeftBracket {
+            self.next();
+            let expr = self.parse_expr();
+            self.expect(TokenKind::RightBracket, "']'");
+
+            if let TypeNameKind::Array { lens, .. } = &mut ty_kind {
+                lens.push(expr);
+            } else {
+                ty_kind = TypeNameKind::Array {
+                    ty: Box::new(ty_kind),
+                    lens: vec![expr],
+                };
+            };
+        }
+
+        let end = self.peek_previous().unwrap().end;
+
+        ASTNode::type_name(ty_kind, start, end, self.next_id())
     }
 }

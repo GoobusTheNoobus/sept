@@ -73,4 +73,28 @@ mod tests {
         assert_eq!(symbols[1].ty, Type::Boolean);
         assert_eq!(symbols[2].ty, Type::Boolean);
     }
+
+    #[test]
+    fn infers_fixed_array_and_subscript_types() {
+        let symbols = analyze("var values: int[1 + 2] = [10, 20, 30]; var value = values[1];")
+            .unwrap();
+
+        assert_eq!(
+            symbols[1].ty,
+            Type::Array {
+                ty: Box::new(Type::Integer),
+                lens: vec![Some(3)],
+            }
+        );
+        assert_eq!(symbols[2].ty, Type::Integer);
+    }
+
+    #[test]
+    fn rejects_array_length_mismatch_and_non_integer_index() {
+        assert_eq!(analyze_error("var values: int[2] = [1, 2, 3];").len(), 1);
+        assert_eq!(
+            analyze_error("var values = [1, 2]; log values[true];").len(),
+            1
+        );
+    }
 }

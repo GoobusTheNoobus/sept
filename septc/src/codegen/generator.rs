@@ -8,7 +8,7 @@ use inkwell::{
     builder::Builder,
     context::Context,
     module::Module,
-    types::BasicTypeEnum,
+    types::{BasicType, BasicTypeEnum},
     values::{FunctionValue, PointerValue},
 };
 
@@ -151,6 +151,20 @@ impl<'ctx> CodeGenerator<'ctx> {
             Type::Float => Ok(self.context.f64_type().into()),
             Type::Boolean => Ok(self.context.bool_type().into()),
             Type::String => Ok(self.context.ptr_type(AddressSpace::default()).into()),
+            Type::Array { ty, lens } => {
+                let mut array_type = self.get_llvm_type(ty)?;
+                for length in lens.iter().rev() {
+                    let Some(length) = length else {
+                        return Err(CodeGenError::new(
+                            "array length is not known at compile time",
+                        ));
+                    };
+                    let length = u32::try_from(*length)
+                        .map_err(|_| CodeGenError::new("array length is too large"))?;
+                    array_type = array_type.array_type(length).into();
+                }
+                Ok(array_type)
+            }
             Type::VoidType | Type::Nope => Err(CodeGenError::new(format!(
                 "unsupported LLVM storage type '{ty}'"
             ))),

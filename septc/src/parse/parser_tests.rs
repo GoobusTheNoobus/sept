@@ -3,8 +3,8 @@
 #[cfg(test)]
 mod tests {
     use crate::Diagnostic;
-    use crate::ast::ASTKind;
     use crate::ast::program::ASTProgram;
+    use crate::ast::{ASTKind, TypeNameKind};
     use crate::parse::parser::Parser;
     use crate::parse::token::TokenKind;
 
@@ -32,7 +32,9 @@ mod tests {
                     kind => panic!("expected identifier, found {kind:?}"),
                 }
                 match &annotated_type.as_ref().unwrap().kind {
-                    ASTKind::TypeName { name } => assert_eq!(name, "int"),
+                    ASTKind::TypeName { kind } => {
+                        assert!(*kind == TypeNameKind::Normal("int".to_string()))
+                    }
                     kind => panic!("expected type name, found {kind:?}"),
                 }
                 match &expr.kind {

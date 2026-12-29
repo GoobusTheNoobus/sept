@@ -1,13 +1,38 @@
 //! semantic analysis helpers for statements and declarations.
 
 use crate::{
-    ast::{ASTKind, ASTNode},
+    ast::{ASTKind, ASTNode, TypeNameKind},
+    diagnostic::Diagnostic,
+    parse::token::TokenKind,
     sema::{
         analysis::Sema,
         sema_type::Type,
         symbol::{ScopeKind, Symbol},
     },
 };
+
+fn constant_integer(node: &ASTNode) -> Option<i64> {
+    match &node.kind {
+        ASTKind::Integer { value } => Some(i64::from(*value)),
+        ASTKind::UnaryExpression { expr, op } => match op {
+            TokenKind::Plus => constant_integer(expr),
+            TokenKind::Minus => constant_integer(expr)?.checked_neg(),
+            _ => None,
+        },
+        ASTKind::BinaryExpression { lhs, rhs, op } => {
+            let lhs = constant_integer(lhs)?;
+            let rhs = constant_integer(rhs)?;
+            match op {
+                TokenKind::Plus => lhs.checked_add(rhs),
+                TokenKind::Minus => lhs.checked_sub(rhs),
+                TokenKind::Star => lhs.checked_mul(rhs),
+                TokenKind::Slash if rhs != 0 => lhs.checked_div(rhs),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
 
 impl Sema {
     /// annotates a block in a new scope.
@@ -22,6 +47,27 @@ impl Sema {
     /// annotates a log statement expression.
     pub(super) fn annotate_log_statement(&mut self, expr: &mut ASTNode, filename: &str) {
         self.annotate_node(expr, filename);
+
+        if expr.resolved_ty == Type::Nope {
+            return;
+        }
+
+        // check for unloggable types
+        match &expr.resolved_ty {
+            Type::Function {
+                return_ty: _,
+                param_types: _,
+            }
+            | Type::Array { ty: _, lens: _ } => {
+                self.diagnostics.push(Diagnostic::new(
+                    format!("cannot log expression of type '{}'", expr.resolved_ty),
+                    filename,
+                    expr.start,
+                    expr.end,
+                ));
+            }
+            _ => {}
+        }
     }
 
     /// annotates a conditional statement.
@@ -116,11 +162,11 @@ impl Sema {
 
             if let Some(ty_node) = annotated_type {
                 let typename = match &ty_node.kind {
-                    ASTKind::TypeName { name } => name,
+                    ASTKind::TypeName { kind } => kind,
                     _ => unreachable!(),
                 };
 
-                if let Some(var_type) = self.lookup_ty(typename) {
+                if let Some(var_type) = self.resolve_type_name(typename, filename) {
                     if var_type != expr.resolved_ty {
                         self.report_error(
                             format!(
@@ -136,7 +182,7 @@ impl Sema {
                     node.resolved_ty = var_type;
                 } else {
                     self.report_error(
-                        format!("unknown type '{}'", typename),
+                        "invalid or unknown type name",
                         filename,
                         ty_node.start,
                         ty_node.end,
@@ -276,19 +322,14 @@ impl Sema {
             };
 
             let typename = match &ty.kind {
-                ASTKind::TypeName { name } => name,
+                ASTKind::TypeName { kind } => kind,
                 _ => unreachable!(),
             };
 
-            if let Some(resolved_ty) = self.lookup_ty(typename) {
+            if let Some(resolved_ty) = self.resolve_type_name(typename, filename) {
                 param.resolved_ty = resolved_ty;
             } else {
-                self.report_error(
-                    format!("unknown type '{}'", typename),
-                    filename,
-                    ty.start,
-                    ty.end,
-                );
+                self.report_error("invalid or unknown type name", filename, ty.start, ty.end);
             }
 
             param_tys.push(param.resolved_ty.clone());
@@ -296,11 +337,11 @@ impl Sema {
 
         let return_ty = match annotated_type {
             Some(type_node) => match &type_node.kind {
-                ASTKind::TypeName { name } => match self.lookup_ty(name) {
+                ASTKind::TypeName { kind } => match self.resolve_type_name(kind, filename) {
                     Some(resolved_ty) => resolved_ty,
                     None => {
                         self.report_error(
-                            format!("unknown type '{}'", name),
+                            "invalid or unknown type name",
                             filename,
                             type_node.start,
                             type_node.end,
@@ -393,7 +434,10 @@ impl Sema {
             None => {
                 if return_ty != Type::Nope && return_ty != Type::VoidType {
                     self.report_error(
-                        format!("cannot return nothing from function of type '{}'", return_ty),
+                        format!(
+                            "cannot return nothing from function of type '{}'",
+                            return_ty
+                        ),
                         filename,
                         node.start,
                         node.end,
@@ -437,5 +481,66 @@ impl Sema {
             self.annotate_node(node, filename);
         }
         self.scopes.pop();
+    }
+
+    fn resolve_type_name(&mut self, kind: &TypeNameKind, filename: &str) -> Option<Type> {
+        match kind {
+            TypeNameKind::Normal(name) => self.lookup_ty(name),
+            TypeNameKind::Array { ty, lens } => {
+                let mut element_type = self.resolve_type_name(ty, filename)?;
+                if matches!(element_type, Type::VoidType | Type::Function { .. }) {
+                    self.report_error("array elements must have a value type", filename, 0, 0);
+                    return None;
+                }
+                let mut dimensions = Vec::with_capacity(lens.len());
+                for length_node in lens {
+                    let Some(length) = constant_integer(length_node) else {
+                        self.report_error(
+                            "array length must be a compile-time integer",
+                            filename,
+                            length_node.start,
+                            length_node.end,
+                        );
+                        return None;
+                    };
+                    if length <= 0 {
+                        self.report_error(
+                            "array length must be greater than zero",
+                            filename,
+                            length_node.start,
+                            length_node.end,
+                        );
+                        return None;
+                    }
+                    if length > i64::from(u32::MAX) {
+                        self.report_error(
+                            "array length is too large",
+                            filename,
+                            length_node.start,
+                            length_node.end,
+                        );
+                        return None;
+                    }
+                    let Ok(length) = usize::try_from(length) else {
+                        self.report_error(
+                            "array length is too large",
+                            filename,
+                            length_node.start,
+                            length_node.end,
+                        );
+                        return None;
+                    };
+                    dimensions.push(Some(length));
+                }
+                if let Type::Array { ty, lens } = element_type {
+                    dimensions.extend(lens);
+                    element_type = *ty;
+                }
+                Some(Type::Array {
+                    ty: Box::new(element_type),
+                    lens: dimensions,
+                })
+            }
+        }
     }
 }

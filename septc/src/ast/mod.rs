@@ -5,8 +5,18 @@ pub mod program;
 
 use crate::{parse::token::TokenKind, sema::sema_type::Type};
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum TypeNameKind {
+    Normal(String),
+    Array {
+        ty: Box<TypeNameKind>,
+        /// a list of expressions denoting lengths, each in square brackets
+        lens: Vec<ASTNode>,
+    },
+}
+
 /// tagged enum containing the kind of an AST node and its data.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ASTKind {
     Integer {
         value: i32,
@@ -25,7 +35,14 @@ pub enum ASTKind {
         symbol_idx: Option<usize>,
     },
     TypeName {
-        name: String,
+        kind: TypeNameKind,
+    },
+    ArrayLiteral {
+        elements: Vec<ASTNode>,
+    },
+    SubscriptExpression {
+        expr: Box<ASTNode>,
+        index: Box<ASTNode>,
     },
     LogStatement {
         expr: Box<ASTNode>,
@@ -82,7 +99,7 @@ pub enum ASTKind {
 }
 
 /// contains the tagged enum of ASTKind and location & shared info
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ASTNode {
     pub kind: ASTKind,
     pub start: usize,

@@ -85,6 +85,21 @@ impl Parser {
         self.tokens[self.pos].clone()
     }
 
+    /// peeks at the token before this one.
+    pub(super) fn peek_previous(&self) -> Option<Token> {
+        if self.pos >= self.tokens.len() {
+            // return end of file
+            return Some(self.tokens[self.tokens.len()].clone());
+        }
+
+        if self.pos == 0 {
+            // return std::nullopt but rust
+            None
+        } else {
+            Some(self.tokens[self.pos - 1].clone())
+        }
+    }
+
     /// peeks at a token relative to the current position.
     #[allow(dead_code)]
     pub(super) fn peek_offset(&self, offset: usize) -> Token {

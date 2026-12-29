@@ -145,6 +145,28 @@ impl Lexer {
                 true
             }
 
+            '[' => {
+                self.tokens.push(Token::new(
+                    "[",
+                    self.pos,
+                    self.pos + 1,
+                    TokenKind::LeftBracket,
+                ));
+                self.next();
+                true
+            }
+
+            ']' => {
+                self.tokens.push(Token::new(
+                    "]",
+                    self.pos,
+                    self.pos + 1,
+                    TokenKind::RightBracket,
+                ));
+                self.next();
+                true
+            }
+
             '{' => {
                 self.tokens.push(Token::new(
                     "{",

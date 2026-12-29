@@ -1,6 +1,7 @@
 //! constructors for creating typed AST nodes.
 
 use super::{ASTKind, ASTNode};
+use crate::ast::TypeNameKind;
 use crate::parse::token::TokenKind;
 use crate::sema::sema_type::Type;
 
@@ -179,10 +180,39 @@ impl ASTNode {
     }
 
     /// creates a type-name AST node.
-    pub fn type_name(name: &str, start: usize, end: usize, node_id: usize) -> Self {
+    pub fn type_name(kind: TypeNameKind, start: usize, end: usize, node_id: usize) -> Self {
         Self {
-            kind: ASTKind::TypeName {
-                name: name.to_string(),
+            kind: ASTKind::TypeName { kind },
+            start,
+            end,
+            node_id,
+            resolved_ty: Type::Nope,
+        }
+    }
+
+    /// creates an array literal AST node.
+    pub fn array_literal(elements: Vec<ASTNode>, start: usize, end: usize, node_id: usize) -> Self {
+        Self {
+            kind: ASTKind::ArrayLiteral { elements },
+            start,
+            end,
+            node_id,
+            resolved_ty: Type::Nope,
+        }
+    }
+
+    /// creates an array subscript AST node.
+    pub fn subscript(
+        expr: ASTNode,
+        index: ASTNode,
+        start: usize,
+        end: usize,
+        node_id: usize,
+    ) -> Self {
+        Self {
+            kind: ASTKind::SubscriptExpression {
+                expr: Box::new(expr),
+                index: Box::new(index),
             },
             start,
             end,

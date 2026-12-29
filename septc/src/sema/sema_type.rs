@@ -13,6 +13,11 @@ pub enum Type {
         param_types: Vec<Type>,
     },
 
+    Array {
+        ty: Box<Type>,
+        lens: Vec<Option<usize>>,
+    },
+
     VoidType,
 }
 
@@ -37,6 +42,16 @@ impl std::fmt::Display for Type {
             }
             Self::VoidType => {
                 write!(f, "void")
+            }
+            Self::Array { ty, lens } => {
+                let mut lens_str = String::new();
+                for len in lens {
+                    match len {
+                        None => lens_str += "[$nope]",
+                        Some(len) => lens_str += &format!("[{}]", len),
+                    };
+                }
+                write!(f, "{ty}{lens_str}")
             }
             Self::Function {
                 return_ty,

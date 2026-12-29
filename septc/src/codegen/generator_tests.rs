@@ -61,4 +61,22 @@ mod tests {
         assert!(ir.contains(r#"c"hello\0Aworld\00""#));
         assert!(ir.contains(r#"c"%s\0A\00""#));
     }
+
+    #[test]
+    fn generates_fixed_array_literal_and_subscript_load() {
+        let ir = generate("var values = [10, 20, 30]; log values[1];");
+
+        assert!(ir.contains("[3 x i32]"));
+        assert!(ir.contains("getelementptr [3 x i32]"));
+        assert!(ir.contains("load i32"));
+    }
+
+    #[test]
+    fn generates_nested_array_literals_and_chained_subscripts() {
+        let ir = generate("var values = [[1, 2], [3, 4]]; log values[1][0];");
+
+        assert!(ir.contains("[2 x [2 x i32]]"));
+        assert!(ir.contains("getelementptr [2 x [2 x i32]]"));
+        assert!(ir.contains("getelementptr [2 x i32]"));
+    }
 }

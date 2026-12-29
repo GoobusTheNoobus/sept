@@ -32,6 +32,17 @@ impl<'ctx> CodeGenerator<'ctx> {
                 .const_int(if *value { 1 } else { 0 }, false)
                 .into()),
             ASTKind::String { value } => Ok(self.generate_string(value)?.into()),
+            ASTKind::ArrayLiteral { elements } => {
+                self.generate_array_literal(node, elements, symbols)
+            }
+            ASTKind::SubscriptExpression { expr, index } => {
+                let pointer = self.generate_subscript_pointer(expr, index, symbols)?;
+                let llvm_type = self.get_llvm_type(&node.resolved_ty)?;
+                Ok(self
+                    .builder
+                    .build_load(llvm_type, pointer, "array_element")
+                    .map_err(|err| CodeGenError::new(err.to_string()))?)
+            }
             ASTKind::Identifier {
                 symbol_idx: Some(idx),
                 ..
@@ -296,6 +307,95 @@ impl<'ctx> CodeGenerator<'ctx> {
                 _ => self.context.i32_type().const_int(0, false).into(),
             }),
         }
+    }
+
+    fn generate_array_literal(
+        &mut self,
+        node: &ASTNode,
+        elements: &[ASTNode],
+        symbols: &[Symbol],
+    ) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
+        let array_type = self.get_llvm_type(&node.resolved_ty)?;
+        let allocation = self
+            .builder
+            .build_alloca(array_type, "array_literal")
+            .map_err(|err| CodeGenError::new(err.to_string()))?;
+        let zero = self.context.i32_type().const_zero();
+
+        for (index, element) in elements.iter().enumerate() {
+            let index = self.context.i32_type().const_int(index as u64, false);
+            let pointer = unsafe {
+                self.builder
+                    .build_gep(array_type, allocation, &[zero, index], "array_init_element")
+            }
+            .map_err(|err| CodeGenError::new(err.to_string()))?;
+            let value = self.generate_expr_ir(element, symbols)?;
+            self.builder
+                .build_store(pointer, value)
+                .map_err(|err| CodeGenError::new(err.to_string()))?;
+        }
+
+        Ok(self
+            .builder
+            .build_load(array_type, allocation, "array_literal_value")
+            .map_err(|err| CodeGenError::new(err.to_string()))?)
+    }
+
+    fn generate_array_pointer(
+        &mut self,
+        expr: &ASTNode,
+        symbols: &[Symbol],
+    ) -> Result<PointerValue<'ctx>, CodeGenError> {
+        match &expr.kind {
+            ASTKind::Identifier {
+                symbol_idx: Some(index),
+                ..
+            } => self
+                .variables
+                .get(index)
+                .copied()
+                .ok_or_else(|| CodeGenError::new("unknown variable storage")),
+            ASTKind::SubscriptExpression { expr, index } => {
+                self.generate_subscript_pointer(expr, index, symbols)
+            }
+            _ => {
+                let value = self.generate_expr_ir(expr, symbols)?;
+                let llvm_type = self.get_llvm_type(&expr.resolved_ty)?;
+                let allocation = self
+                    .builder
+                    .build_alloca(llvm_type, "array_temporary")
+                    .map_err(|err| CodeGenError::new(err.to_string()))?;
+                self.builder
+                    .build_store(allocation, value)
+                    .map_err(|err| CodeGenError::new(err.to_string()))?;
+                Ok(allocation)
+            }
+        }
+    }
+
+    fn generate_subscript_pointer(
+        &mut self,
+        expr: &ASTNode,
+        index: &ASTNode,
+        symbols: &[Symbol],
+    ) -> Result<PointerValue<'ctx>, CodeGenError> {
+        let array_type = self.get_llvm_type(&expr.resolved_ty)?;
+        let array_pointer = self.generate_array_pointer(expr, symbols)?;
+        let index = self.generate_expr_ir(index, symbols)?;
+        let index = match index {
+            BasicValueEnum::IntValue(index) => index,
+            _ => return Err(CodeGenError::new("array index is not an integer")),
+        };
+        let zero = self.context.i32_type().const_zero();
+        unsafe {
+            self.builder.build_gep(
+                array_type,
+                array_pointer,
+                &[zero, index],
+                "array_element_ptr",
+            )
+        }
+        .map_err(|err| CodeGenError::new(err.to_string()))
     }
 
     pub(super) fn generate_string(

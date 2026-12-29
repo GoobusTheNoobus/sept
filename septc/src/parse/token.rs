@@ -38,6 +38,8 @@ pub enum TokenKind {
 
     LeftParenth,
     RightParenth,
+    LeftBracket,
+    RightBracket,
     LeftBrace,
     RightBrace,
     Semicolon,
