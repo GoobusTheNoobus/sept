@@ -5,7 +5,8 @@ use crate::ast::TypeNameKind;
 use crate::parse::token::TokenKind;
 use crate::sema::sema_type::Type;
 
-// each constructor is meant for one ASTKind
+// instead of using one constructor or regular brace initialization, we instead have a different
+// constructor depending on ASTKind
 
 impl ASTNode {
     /// creates an integer AST node.

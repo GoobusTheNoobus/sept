@@ -24,7 +24,8 @@ pub(super) enum PanicKind {
     ArrayBounds,
 }
 
-/// errors are not handled through a list of diagnostics, since code generation is meant to process error-free code
+/// errors are not handled through a list of diagnostics, since code generation is meant
+/// to process error-free code
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CodeGenError {
     message: String,
@@ -79,21 +80,8 @@ impl<'ctx> CodeGenerator<'ctx> {
         }
     }
 
-    /// generates machine code. This compatibility entry point creates no input;
-    /// use `generate_code_for` for an AST program.
-    pub fn generate_code(&mut self) {}
-
     /// generates LLVM IR for a semantically analyzed AST program.
-    pub fn generate_code_for(
-        &mut self,
-        program: &ASTProgram,
-        symbols: &[Symbol],
-    ) -> Result<(), CodeGenError> {
-        self.generate_ir(program, symbols)
-    }
-
-    /// generates LLVM IR for a semantically analyzed AST program.
-    pub fn generate_ir(
+    pub fn generate_code(
         &mut self,
         program: &ASTProgram,
         symbols: &[Symbol],

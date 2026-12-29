@@ -50,7 +50,7 @@ pub fn compile(
 
     let context = inkwell::context::Context::create();
     let mut codegen = codegen::generator::CodeGenerator::new(&context, filename);
-    if let Err(err) = codegen.generate_code_for(&ast, &symbols) {
+    if let Err(err) = codegen.generate_code(&ast, &symbols) {
         return Err(EvaluationError::CompilationError(vec![Diagnostic::new(
             format!("code generation failed: {err}"),
             filename,
@@ -162,7 +162,7 @@ pub fn evaluate(source: &str, filename: &str, sema: &mut Sema) -> Result<(), Eva
 
     let context = inkwell::context::Context::create();
     let mut codegen = codegen::generator::CodeGenerator::new(&context, filename);
-    if let Err(err) = codegen.generate_code_for(&ast, &symbols) {
+    if let Err(err) = codegen.generate_code(&ast, &symbols) {
         return Err(EvaluationError::CompilationError(vec![Diagnostic::new(
             format!("code generation failed: {err}"),
             filename,

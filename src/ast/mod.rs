@@ -11,6 +11,8 @@ pub enum TypeNameKind {
     Array {
         ty: Box<TypeNameKind>,
         /// a list of expressions denoting lengths, each in square brackets
+        ///
+        /// for example, ty[1][2] would resemble vec![1, 2]
         lens: Vec<ASTNode>,
     },
 }

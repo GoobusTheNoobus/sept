@@ -32,6 +32,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                 .const_int(if *value { 1 } else { 0 }, false)
                 .into()),
             ASTKind::String { value } => Ok(self.generate_string(value)?.into()),
+
             ASTKind::ArrayLiteral { elements } => {
                 self.generate_array_literal(node, elements, symbols)
             }
@@ -43,6 +44,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                     .build_load(llvm_type, pointer, "array_element")
                     .map_err(|err| CodeGenError::new(err.to_string()))?)
             }
+
             ASTKind::Identifier {
                 symbol_idx: Some(idx),
                 ..
@@ -61,6 +63,7 @@ impl<'ctx> CodeGenerator<'ctx> {
             ASTKind::Identifier { .. } => {
                 Err(CodeGenError::new("identifier has no resolved symbol"))
             }
+
             ASTKind::UnaryExpression { expr, op } => self.generate_unary(expr, *op, symbols),
             ASTKind::BinaryExpression { lhs, rhs, op } => {
                 self.generate_binary(lhs, rhs, *op, &node.resolved_ty, symbols)

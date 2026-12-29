@@ -14,7 +14,7 @@ mod tests {
         let context = Context::create();
         let mut codegen = CodeGenerator::new(&context, "test.sept");
         codegen
-            .generate_code_for(&ast, &symbols)
+            .generate_code(&ast, &symbols)
             .expect("IR should generate");
         codegen.verify().expect("IR should verify");
         codegen.to_string()
