@@ -38,6 +38,7 @@ pub fn compile(
     filename: &str,
     optimize: bool,
     print_ir: bool,
+    output: Option<&str>,
 ) -> Result<std::path::PathBuf, EvaluationError> {
     let mut parser = Parser::new(source, filename);
     let mut ast = match parser.parse() {
@@ -134,25 +135,27 @@ pub fn compile(
         println!("{}", codegen);
     }
 
-    let output = Path::new(filename).with_extension("o");
+    let object = Path::new(filename).with_extension("o");
     target_machine
-        .write_to_file(module, FileType::Object, &output)
+        .write_to_file(module, FileType::Object, &object)
         .map_err(|err| {
             EvaluationError::CompilationError(vec![Diagnostic::new(
-                format!("failed to write object file '{}': {err}", output.display()),
+                format!("failed to write object file '{}': {err}", object.display()),
                 filename,
                 0,
                 source.len(),
             )])
         })?;
 
-    link(
-        &output,
-        &Path::new(filename).with_extension("").to_path_buf(),
-    )
-    .map_err(|err| EvaluationError::LinkingError(err.to_string()))?;
+    let exe = if let Some(path) = output {
+        Path::new(path).to_path_buf()
+    } else {
+        Path::new(filename).with_extension("").to_path_buf()
+    };
 
-    Ok(Path::new(filename).with_extension(""))
+    link(&object, &exe).map_err(|err| EvaluationError::LinkingError(err.to_string()))?;
+
+    Ok(exe)
 }
 
 /// parses, semantically analyzes, and evaluates sept source code.

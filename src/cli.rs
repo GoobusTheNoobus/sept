@@ -19,6 +19,7 @@ pub fn print_help() {
     println!("  --ast           print the abstract syntax tree into stdout");
     println!("  --ir            print the LLVM intermediate representation into stdout");
     println!("  --optimize      compile with optimization\n");
+    println!("  --output, -o    compile to a certain executable name\n");
     println!("Currently, combining shorthand arguments like `-hv` doesn't work yet.");
     println!("That's basically it, bye! :D");
 }
@@ -35,6 +36,7 @@ pub struct CLIOptions {
     pub ast: bool,
     pub ir: bool,
     pub optimize: bool,
+    pub output: Option<String>,
 
     pub file: Option<String>,
     pub unexpected: Vec<String>,
@@ -45,6 +47,7 @@ impl CLIOptions {
         let mut opt = Self {
             version: false,
             help: false,
+            output: None,
             ast: false,
             ir: false,
             optimize: false,
@@ -52,7 +55,15 @@ impl CLIOptions {
             unexpected: Vec::new(),
         };
 
+        let mut output = false;
+
         for arg in args {
+            if output {
+                opt.output = Some(arg.clone());
+                output = false;
+                continue;
+            }
+
             if arg == "-v" || arg == "--version" {
                 opt.version = true;
             } else if arg == "-h" || arg == "--help" {
@@ -63,6 +74,8 @@ impl CLIOptions {
                 opt.ir = true;
             } else if arg == "--optimize" {
                 opt.optimize = true;
+            } else if arg == "--output" || arg == "-o" {
+                output = true;
             } else if arg.starts_with('-') {
                 opt.unexpected.push(arg.clone());
             } else if opt.file.is_none() {

@@ -66,7 +66,13 @@ fn main() -> ExitCode {
         }
     } else {
         let start = Instant::now();
-        match septc::compile(&source, &filename, options.optimize, options.ir) {
+        match septc::compile(
+            &source,
+            &filename,
+            options.optimize,
+            options.ir,
+            options.output.as_deref(),
+        ) {
             Ok(output) => {
                 let elapsed = start.elapsed();
                 println!("Compilation finished with 0 errors in {:4?}s", elapsed);

@@ -5,8 +5,7 @@ clang -O2 fib.c -o fib_c
 rustc -C opt-level=2 fib.rs -o fib_rs
 go build -o fib_go fib.go
 zig build-exe fib.zig -O ReleaseFast -femit-bin=fib_zig
-septc fib.sept --optimize
-clang fib.o -o fib_sept
+septc fib.sept --optimize -o fib_sept
 
 hyperfine \
   --warmup 10 \
