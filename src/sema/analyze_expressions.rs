@@ -6,7 +6,7 @@ use crate::{
         ASTNode,
     },
     diagnostic::Diagnostic,
-    parse::token::TokenKind::{self, Integer},
+    parse::token::TokenKind,
     sema::{analysis::Sema, sema_type::Type},
 };
 
