@@ -23,6 +23,7 @@ pub enum TokenKind {
     Minus,
     Star,
     Slash,
+    Percent,
     Equal,
 
     AndAnd,
@@ -59,6 +60,7 @@ impl TokenKind {
             Self::Minus => "-".to_string(),
             Self::Star => "*".to_string(),
             Self::Slash => "/".to_string(),
+            Self::Percent => "%".to_string(),
             Self::Equal => "=".to_string(),
             Self::EqualEqual => "==".to_string(),
             Self::BangEqual => "!=".to_string(),

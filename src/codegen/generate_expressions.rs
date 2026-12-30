@@ -148,6 +148,20 @@ impl<'ctx> CodeGenerator<'ctx> {
         let lhs_value = self.generate_expr_ir(lhs, symbols)?;
         let rhs_value = self.generate_expr_ir(rhs, symbols)?;
 
+        if op == TokenKind::Percent
+            && (lhs.resolved_ty == Type::Integer && rhs.resolved_ty == Type::Integer)
+        {
+            let value = self
+                .builder
+                .build_int_signed_rem(
+                    lhs_value.into_int_value(),
+                    rhs_value.into_int_value(),
+                    "rem",
+                )
+                .map_err(|err| CodeGenError::new(err.to_string()))?;
+            return Ok(value.into());
+        }
+
         if op == TokenKind::Plus
             && (lhs.resolved_ty == Type::String || rhs.resolved_ty == Type::String)
         {

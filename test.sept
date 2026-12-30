@@ -1,1 +1,2 @@
-log "Hello world!";
+var zero  = 0.0;
+log 3.0 % zero;

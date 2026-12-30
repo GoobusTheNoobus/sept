@@ -1,11 +1,26 @@
-fn fibonacci(n: i32) -> i32 {
-    if n <= 1 {
-        return n;
+const RUNS: i32 = 10_000;
+const N: i32 = 1_000;
+const MOD: i32 = 1_000_000_007;
+
+fn fib(n: i32) -> i32 {
+    let mut a = 0;
+    let mut b = 1;
+
+    for _ in 0..n {
+        let temp = (a + b) % MOD;
+        a = b;
+        b = temp;
     }
 
-    fibonacci(n - 1) + fibonacci(n - 2)
+    a
 }
 
 fn main() {
-    println!("{}", fibonacci(35));
+    let mut checksum = 0;
+
+    for _ in 0..RUNS {
+        checksum = (checksum + fib(N)) % MOD;
+    }
+
+    println!("{}", checksum);
 }

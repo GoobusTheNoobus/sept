@@ -2,14 +2,30 @@ package main
 
 import "fmt"
 
-func fibonacci(n int32) int32 {
-    if n <= 1 {
-        return n
+const (
+    RUNS = 10000
+    N    = 1000
+    MOD  = 1000000007
+)
+
+func fib(n int) int {
+    a, b := 0, 1
+
+    for i := 0; i < n; i++ {
+        temp := (a + b) % MOD
+        a = b
+        b = temp
     }
 
-    return fibonacci(n-1) + fibonacci(n-2)
+    return a
 }
 
 func main() {
-    fmt.Println(fibonacci(35))
+    checksum := 0
+
+    for i := 0; i < RUNS; i++ {
+        checksum = (checksum + fib(N)) % MOD
+    }
+
+    fmt.Println(checksum)
 }

@@ -1,13 +1,23 @@
-def fibonacci(n: int) -> int:
-    if n <= 1:
-        return n
-
-    return fibonacci(n - 1) + fibonacci(n - 2)
+RUNS = 10000
+N = 1000
+MOD = 1000000007
 
 
-def main():
-    print(fibonacci(35))
+def fib(n):
+    a = 0
+    b = 1
+
+    for _ in range(n):
+        temp = (a + b) % MOD
+        a = b
+        b = temp
+
+    return a
 
 
-if __name__ == "__main__":
-    main()
+checksum = 0
+
+for _ in range(RUNS):
+    checksum = (checksum + fib(N)) % MOD
+
+print(checksum)

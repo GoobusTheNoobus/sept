@@ -1,14 +1,29 @@
-func fibonacci(n: int) -> int {
-    if n <= 1 {
-        return n;
+con RUNS: int = 10000;
+con N: int = 1000;
+con MOD: int = 1000000007;
+
+func fib(n: int) -> int {
+    var a: int = 0;
+    var b: int = 1;
+
+    var i: int = 0;
+
+    while (i < n) {
+        var temp: int = (a + b) % MOD;
+        a = b;
+        b = temp;
+        i = i + 1;
     }
 
-    return fibonacci(n - 1) + fibonacci(n - 2);
+    return a;
 }
 
-func main() -> int {
-    log fibonacci(35);
-    return 0;
+var checksum: int = 0;
+
+var i: int = 0;
+while (i < RUNS) {
+    checksum = (checksum + fib(N)) % MOD;
+    i = i + 1;
 }
 
-main();
+log checksum;;

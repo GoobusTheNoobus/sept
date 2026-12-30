@@ -1,13 +1,24 @@
-function fibonacci(n) {
-  if (n <= 1) {
-    return n;
+const RUNS = 10000;
+const N = 1000;
+const MOD = 1000000007;
+
+function fib(n) {
+  let a = 0;
+  let b = 1;
+
+  for (let i = 0; i < n; i++) {
+    const temp = (a + b) % MOD;
+    a = b;
+    b = temp;
   }
 
-  return fibonacci(n - 1) + fibonacci(n - 2);
+  return a;
 }
 
-function main() {
-  console.log(fibonacci(35));
+let checksum = 0;
+
+for (let i = 0; i < RUNS; i++) {
+  checksum = (checksum + fib(N)) % MOD;
 }
 
-main();
+console.log(checksum);

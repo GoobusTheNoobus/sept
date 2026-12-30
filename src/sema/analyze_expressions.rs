@@ -6,7 +6,7 @@ use crate::{
         ASTNode,
     },
     diagnostic::Diagnostic,
-    parse::token::TokenKind,
+    parse::token::TokenKind::{self, Integer},
     sema::{analysis::Sema, sema_type::Type},
 };
 
@@ -191,6 +191,13 @@ impl Sema {
             || *op == TokenKind::Minus
             || *op == TokenKind::Star
             || *op == TokenKind::Slash;
+
+        let is_int = lhs.resolved_ty == Type::Integer && rhs.resolved_ty == Type::Integer;
+
+        if is_int && *op == TokenKind::Percent {
+            node.resolved_ty = Type::Integer;
+            return;
+        }
 
         let is_numeric = (lhs.resolved_ty == Type::Integer || lhs.resolved_ty == Type::Float)
             && (rhs.resolved_ty == Type::Integer || rhs.resolved_ty == Type::Float);

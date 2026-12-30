@@ -148,7 +148,9 @@ impl Parser {
         let start = lhs.start;
 
         while !self.end()
-            && (self.peek().kind == TokenKind::Star || self.peek().kind == TokenKind::Slash)
+            && (self.peek().kind == TokenKind::Star
+                || self.peek().kind == TokenKind::Slash
+                || self.peek().kind == TokenKind::Percent)
         {
             let op = self.next().kind;
 
