@@ -1,4 +1,5 @@
 # Sept
+
 <img width="1533" height="898" alt="image" src="https://github.com/user-attachments/assets/0d78b0fb-bdc0-4f4e-a582-2471201080b9" />
 
 > *"an idiot admires complexity, a genius admires simplicity" - Terry A. Davis*
@@ -7,10 +8,6 @@ Sept is a fast, compiled, hobby programming language implemented in Rust, and
 aimed at LLVM-based native compilation.
 
 [Performance](./perft/)
-
-> [!NOTE]
-> As of right now, Sept only supports compilation to object files. You would
-> have to invoke a linker yourself.
 
 ## What is it
 
@@ -24,7 +21,7 @@ A production ready programming language that is safe for big codebases.
 ## How to run
 
 It is in Rust, so Cargo is needed. Git is also needed (for cloning).
-You will also need LLVM and Clang installed on your system, which I will not 
+You will also need LLVM and Clang installed on your system, which I will not
 provide instructions for since it is different on every operating system. You can check
 using
 
