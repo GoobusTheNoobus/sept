@@ -8,12 +8,19 @@ use std::collections::HashMap;
 pub struct Symbol {
     pub ty: Type,
     pub constant: bool,
+    pub global: bool,
+    pub name: String,
 }
 
 impl Symbol {
     /// creates a symbol with a type and mutability flag.
-    pub fn new(ty: Type, constant: bool) -> Self {
-        Self { ty, constant }
+    pub fn new(name: &str, ty: Type, constant: bool, global: bool) -> Self {
+        Self {
+            ty,
+            constant,
+            global,
+            name: name.to_string(),
+        }
     }
 }
 
@@ -119,5 +126,10 @@ impl ScopeStack {
         }
 
         None
+    }
+
+    /// determines whether the stack is in global scope
+    pub fn is_global(&self) -> bool {
+        self.stack.len() == 1
     }
 }

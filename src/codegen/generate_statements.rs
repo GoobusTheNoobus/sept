@@ -249,14 +249,22 @@ impl<'ctx> CodeGenerator<'ctx> {
                 };
                 let value = self.generate_expr_ir(expr, symbols)?;
                 let value_type = self.get_llvm_type(&expr.resolved_ty)?;
-                let allocation = self
-                    .builder
-                    .build_alloca(value_type, "var")
-                    .map_err(|err| CodeGenError::new(err.to_string()))?;
-                self.builder
-                    .build_store(allocation, value)
-                    .map_err(|err| CodeGenError::new(err.to_string()))?;
-                self.variables.insert(symbol_idx, allocation);
+
+                if symbols[symbol_idx].global {
+                    // we assume the global has already been declared, so we just reassign
+                    self.builder
+                        .build_store(self.variables[&symbol_idx], value)
+                        .map_err(|err| CodeGenError::new(err.to_string()))?;
+                } else {
+                    let allocation = self
+                        .builder
+                        .build_alloca(value_type, "var")
+                        .map_err(|err| CodeGenError::new(err.to_string()))?;
+                    self.builder
+                        .build_store(allocation, value)
+                        .map_err(|err| CodeGenError::new(err.to_string()))?;
+                    self.variables.insert(symbol_idx, allocation);
+                }
             }
 
             ASTKind::Conditional {

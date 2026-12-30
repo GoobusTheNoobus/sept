@@ -26,4 +26,4 @@ while (i < RUNS) {
     i = i + 1;
 }
 
-log checksum;;
+log checksum;

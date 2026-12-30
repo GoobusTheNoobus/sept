@@ -86,8 +86,10 @@ impl<'ctx> CodeGenerator<'ctx> {
         program: &ASTProgram,
         symbols: &[Symbol],
     ) -> Result<(), CodeGenError> {
+        // do some stuff before main generation
         self.declare_functions(program, symbols)?;
         self.declare_panic_functions()?;
+        self.generate_global_declarations(symbols)?;
 
         let main_type = self.context.i32_type().fn_type(&[], false);
         let main = self.module.add_function("main", main_type, None);
@@ -199,6 +201,28 @@ impl<'ctx> CodeGenerator<'ctx> {
             .build_unreachable()
             .map_err(|err| CodeGenError::new(err.to_string()))?;
         self.builder.position_at_end(continue_block);
+        Ok(())
+    }
+
+    /// declare all global variables before main codegen
+    fn generate_global_declarations(&mut self, symbols: &[Symbol]) -> Result<(), CodeGenError> {
+        for (id, symbol) in symbols.iter().enumerate() {
+            if !symbol.global {
+                continue;
+            }
+
+            if matches!(symbol.ty, Type::Function { .. }) {
+                continue;
+            }
+
+            let global_ty = self.get_llvm_type(&symbol.ty)?;
+            let global = self.module.add_global(global_ty, None, &symbol.name);
+
+            global.set_initializer(&global_ty.const_zero());
+
+            self.variables.insert(id, global.as_pointer_value());
+        }
+
         Ok(())
     }
 

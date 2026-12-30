@@ -194,8 +194,12 @@ impl Sema {
             }
 
             let symbol_idx = self.symbols.len();
-            self.symbols
-                .push(Symbol::new(node.resolved_ty.clone(), constant));
+            self.symbols.push(Symbol::new(
+                &name,
+                node.resolved_ty.clone(),
+                constant,
+                self.scopes.is_global(),
+            ));
             self.scopes.define(&name, symbol_idx);
 
             if let ASTKind::Identifier {
@@ -293,13 +297,15 @@ impl Sema {
         if name_is_valid {
             let symbol_idx = self.symbols.len();
 
-            self.symbols.push(Symbol {
-                ty: Type::Function {
+            self.symbols.push(Symbol::new(
+                name,
+                Type::Function {
                     return_ty: Box::new(return_ty),
                     param_types: param_tys,
                 },
-                constant: true,
-            });
+                true,
+                self.scopes.is_global(),
+            ));
 
             self.scopes.define(name, symbol_idx);
 
@@ -403,10 +409,7 @@ impl Sema {
                 _ => unreachable!(),
             };
 
-            self.symbols.push(Symbol {
-                ty,
-                constant: false,
-            });
+            self.symbols.push(Symbol::new(name, ty, false, false));
             self.scopes.define(name, self.symbols.len() - 1);
             *symbol_idx = Some(self.symbols.len() - 1);
         }

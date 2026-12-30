@@ -63,6 +63,10 @@ pub fn compile(
     }
 
     if let Err(err) = codegen.verify() {
+        if print_ir {
+            println!("{}", codegen);
+        }
+
         return Err(EvaluationError::CompilationError(vec![Diagnostic::new(
             format!("generated invalid LLVM IR: {err}"),
             filename,
