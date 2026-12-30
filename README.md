@@ -24,12 +24,14 @@ A production ready programming language that is safe for big codebases.
 ## How to run
 
 It is in Rust, so Cargo is needed. Git is also needed (for cloning).
-You will also need LLVM installed on your system, which I will not provide
-instructions for since it is different on every operating system. You can check
+You will also need LLVM and Clang installed on your system, which I will not 
+provide instructions for since it is different on every operating system. You can check
 using
 
 ```
-cargo check
+llvm-config --version
+clang --version
+
 ```
 
 Cloning:
