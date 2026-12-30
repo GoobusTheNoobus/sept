@@ -7,7 +7,11 @@ use inkwell::{
 };
 
 use crate::{
-    ast::{ASTKind, ASTNode, program::ASTProgram},
+    ast::{
+        ASTKind::{self},
+        ASTNode,
+        program::ASTProgram,
+    },
     codegen::generator::{CodeGenError, CodeGenerator},
     sema::{sema_type::Type, symbol::Symbol},
 };
@@ -44,6 +48,7 @@ impl<'ctx> CodeGenerator<'ctx> {
         self.builder
             .build_call(printf, &[format_ptr.into(), argument.into()], "printf_call")
             .map_err(|err| CodeGenError::new(err.to_string()))?;
+
         Ok(())
     }
 
@@ -119,6 +124,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                 self.functions.insert(symbol_idx, function);
             }
         }
+
         Ok(())
     }
 
@@ -139,6 +145,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                     } => *idx,
                     _ => continue,
                 };
+
                 let function = match self.functions.get(&symbol_idx) {
                     Some(function) => *function,
                     None => continue,
@@ -159,14 +166,17 @@ impl<'ctx> CodeGenerator<'ctx> {
                         },
                         _ => continue,
                     };
+
                     let param_type = self.get_llvm_type(&param.resolved_ty)?;
                     let allocation = self
                         .builder
                         .build_alloca(param_type, "param")
                         .map_err(|err| CodeGenError::new(err.to_string()))?;
+
                     let argument = function
                         .get_nth_param(index as u32)
                         .ok_or_else(|| CodeGenError::new("missing function argument"))?;
+
                     self.builder
                         .build_store(allocation, argument)
                         .map_err(|err| CodeGenError::new(err.to_string()))?;
@@ -219,9 +229,11 @@ impl<'ctx> CodeGenerator<'ctx> {
                     self.generate_stm_ir(child, symbols)?;
                 }
             }
+
             ASTKind::LogStatement { expr } => {
                 self.generate_log(expr, symbols)?;
             }
+
             ASTKind::VarDeclarationStatement { var, expr, .. } => {
                 let symbol_idx = match &var.kind {
                     ASTKind::Identifier {
@@ -246,23 +258,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                     .map_err(|err| CodeGenError::new(err.to_string()))?;
                 self.variables.insert(symbol_idx, allocation);
             }
-            ASTKind::VarAssignmentExpression { var, expr } => {
-                let symbol_idx = match &var.kind {
-                    ASTKind::Identifier {
-                        symbol_idx: Some(idx),
-                        ..
-                    } => *idx,
-                    _ => return Err(CodeGenError::new("invalid variable assignment")),
-                };
-                let pointer = *self
-                    .variables
-                    .get(&symbol_idx)
-                    .ok_or_else(|| CodeGenError::new("unknown variable storage"))?;
-                let value = self.generate_expr_ir(expr, symbols)?;
-                self.builder
-                    .build_store(pointer, value)
-                    .map_err(|err| CodeGenError::new(err.to_string()))?;
-            }
+
             ASTKind::Conditional {
                 condition,
                 if_block,
@@ -285,22 +281,11 @@ impl<'ctx> CodeGenerator<'ctx> {
                         .map_err(|err| CodeGenError::new(err.to_string()))?;
                 }
             }
-            ASTKind::FunctionDefinition { .. } => {}
-            ASTKind::Integer { .. }
-            | ASTKind::Float { .. }
-            | ASTKind::Boolean { .. }
-            | ASTKind::String { .. }
-            | ASTKind::Identifier { .. }
-            | ASTKind::BinaryExpression { .. }
-            | ASTKind::UnaryExpression { .. }
-            | ASTKind::FunctionCall { .. } => {
-                self.generate_expr_ir(node, symbols)?;
-            }
+
             ASTKind::Error => return Err(CodeGenError::new("cannot generate code for error node")),
-            kind => {
-                return Err(CodeGenError::new(format!(
-                    "unsupported statement kind: {kind:?}"
-                )));
+
+            _ => {
+                self.generate_expr_ir(node, symbols)?;
             }
         }
         Ok(())
@@ -316,6 +301,7 @@ impl<'ctx> CodeGenerator<'ctx> {
         let function = self
             .current_function
             .ok_or_else(|| CodeGenError::new("conditional outside function"))?;
+
         let cond = self.generate_expr_ir(condition, symbols)?;
         let cond = match cond {
             BasicValueEnum::IntValue(value) => value,
@@ -324,6 +310,7 @@ impl<'ctx> CodeGenerator<'ctx> {
 
         let then_block = self.context.append_basic_block(function, "if_then");
         let merge_block = self.context.append_basic_block(function, "if_merge");
+
         let else_block_ref =
             else_block.map(|_| self.context.append_basic_block(function, "if_else"));
 
@@ -388,6 +375,7 @@ impl<'ctx> CodeGenerator<'ctx> {
             .build_unconditional_branch(cond_block)
             .map_err(|err| CodeGenError::new(err.to_string()))?;
         self.builder.position_at_end(cond_block);
+
         let cond = match self.generate_expr_ir(condition, symbols)? {
             BasicValueEnum::IntValue(value) => value,
             _ => return Err(CodeGenError::new("loop condition is not boolean")),
@@ -398,6 +386,7 @@ impl<'ctx> CodeGenerator<'ctx> {
 
         self.builder.position_at_end(body_block);
         self.generate_stm_ir(block, symbols)?;
+
         if let Some(current_block) = self.current_block()
             && !self.basic_block_is_terminated(current_block)
         {

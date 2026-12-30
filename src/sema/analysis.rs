@@ -21,13 +21,7 @@ impl Sema {
     /// creates a semantic analyzer with built-in types and scopes.
     pub fn new() -> Self {
         let scopes = ScopeStack::new();
-        let symbols: Vec<Symbol> = vec![Symbol {
-            ty: Type::Function {
-                return_ty: Box::new(Type::VoidType),
-                param_types: vec![Type::String],
-            },
-            constant: true,
-        }];
+        let symbols: Vec<Symbol> = vec![];
 
         Self {
             diagnostics: Vec::new(),

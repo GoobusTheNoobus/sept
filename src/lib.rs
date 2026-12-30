@@ -1,6 +1,7 @@
 //! public library interface for parsing and evaluating sept source.
 
 use std::path::Path;
+use std::process::Command;
 
 use crate::{
     ast::program::ASTProgram, diagnostic::Diagnostic, parse::parser::Parser, sema::analysis::Sema,
@@ -23,6 +24,7 @@ pub mod sema;
 #[derive(Debug, Clone, PartialEq)]
 pub enum EvaluationError {
     CompilationError(Vec<Diagnostic>),
+    LinkingError(String),
 }
 
 /// stop compilation after AST construction
@@ -88,7 +90,7 @@ pub fn compile(
     })?;
 
     let optimization_level = if optimize {
-        OptimizationLevel::Aggressive
+        OptimizationLevel::Default
     } else {
         OptimizationLevel::None
     };
@@ -144,7 +146,13 @@ pub fn compile(
             )])
         })?;
 
-    Ok(output)
+    link(
+        &output,
+        &Path::new(filename).with_extension("").to_path_buf(),
+    )
+    .map_err(|err| EvaluationError::LinkingError(err.to_string()))?;
+
+    Ok(Path::new(filename).with_extension(""))
 }
 
 /// parses, semantically analyzes, and evaluates sept source code.
@@ -181,6 +189,20 @@ pub fn evaluate(source: &str, filename: &str, sema: &mut Sema) -> Result<(), Eva
     }
 
     println!("{}", codegen);
+
+    Ok(())
+}
+
+fn link(object: &Path, output: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    let status = Command::new("clang")
+        .arg(object)
+        .arg("-o")
+        .arg(output)
+        .status()?;
+
+    if !status.success() {
+        return Err("linking failed".into());
+    }
 
     Ok(())
 }

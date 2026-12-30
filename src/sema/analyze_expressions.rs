@@ -1,7 +1,11 @@
 //! semantic analysis helpers for expressions.
 
 use crate::{
-    ast::{ASTKind, ASTNode},
+    ast::{
+        ASTKind::{self, Identifier, SubscriptExpression},
+        ASTNode,
+    },
+    diagnostic::Diagnostic,
     parse::token::TokenKind,
     sema::{analysis::Sema, sema_type::Type},
 };
@@ -192,12 +196,11 @@ impl Sema {
             && (rhs.resolved_ty == Type::Integer || rhs.resolved_ty == Type::Float);
 
         if is_numeric && is_arith_op {
-            node.resolved_ty =
-                if lhs.resolved_ty == Type::Float && rhs.resolved_ty == Type::Float {
-                    Type::Float
-                } else {
-                    Type::Integer
-                };
+            node.resolved_ty = if lhs.resolved_ty == Type::Float && rhs.resolved_ty == Type::Float {
+                Type::Float
+            } else {
+                Type::Integer
+            };
 
             if matches!(op, TokenKind::Slash)
                 && match rhs.kind {
@@ -233,8 +236,7 @@ impl Sema {
             return;
         }
 
-        let is_string_concat = (lhs.resolved_ty == Type::String
-            || rhs.resolved_ty == Type::String)
+        let is_string_concat = (lhs.resolved_ty == Type::String || rhs.resolved_ty == Type::String)
             && *op == TokenKind::Plus;
         if is_string_concat {
             node.resolved_ty = Type::String;
@@ -352,6 +354,148 @@ impl Sema {
                     param.start,
                     param.end,
                 );
+            }
+        }
+    }
+
+    /// annotates a variable assignment.
+    pub(super) fn annotate_variable_assignment(
+        &mut self,
+        node: &mut ASTNode,
+        var: &mut ASTNode,
+        expr: &mut ASTNode,
+        filename: &str,
+    ) {
+        self.annotate_node(var, filename);
+
+        if let Identifier { name, symbol_idx } = &mut var.kind {
+            if let Some(ty) = self.lookup_ty(name) {
+                self.report_error(
+                    format!("expected symbol, found type '{}'", ty),
+                    filename,
+                    var.start,
+                    var.end,
+                );
+            } else if let Some(lookup) = self.scopes.lookup_all_scopes(name) {
+                *symbol_idx = Some(lookup);
+                self.annotate_node(expr, filename);
+                if expr.resolved_ty == Type::Nope {
+                    return;
+                }
+
+                if self.symbols[lookup].constant {
+                    self.report_error(
+                        format!("cannot mutate immutable symbol '{}'", name),
+                        filename,
+                        node.start,
+                        node.end,
+                    );
+                }
+
+                let var_type = self.symbols[lookup].ty.clone();
+                if expr.resolved_ty != var_type {
+                    self.report_error(
+                        format!(
+                            "cannot assign '{}' to symbol of type '{}'",
+                            expr.resolved_ty, var_type
+                        ),
+                        filename,
+                        node.start,
+                        node.end,
+                    );
+                }
+
+                node.resolved_ty = var_type;
+            } else {
+                self.report_error(
+                    format!("symnbol '{}' is undefined", name),
+                    filename,
+                    var.start,
+                    var.end,
+                );
+
+                self.annotate_node(expr, filename);
+            }
+        }
+
+        if let SubscriptExpression {
+            expr: subscript_expr,
+            ..
+        } = &mut var.kind
+            && let Identifier { name, symbol_idx } = &mut subscript_expr.kind
+        {
+            if let Some(ty) = self.lookup_ty(name) {
+                self.report_error(
+                    format!("expected symbol, found type '{}'", ty),
+                    filename,
+                    var.start,
+                    var.end,
+                );
+            } else if let Some(lookup) = self.scopes.lookup_all_scopes(name) {
+                *symbol_idx = Some(lookup);
+                self.annotate_node(expr, filename);
+                if expr.resolved_ty == Type::Nope {
+                    return;
+                }
+
+                if !matches!(&self.symbols[lookup].ty, Type::Array { .. }) {
+                    self.diagnostics.push(Diagnostic::new(
+                        format!(
+                            "cannot perform subscript on symbol of type '{}'",
+                            expr.resolved_ty
+                        ),
+                        filename,
+                        expr.start,
+                        expr.end,
+                    ));
+                }
+
+                if self.symbols[lookup].constant {
+                    self.report_error(
+                        format!("cannot mutate immutable array '{}'", name),
+                        filename,
+                        node.start,
+                        node.end,
+                    );
+                }
+
+                let var_type = self.symbols[lookup].ty.clone();
+                let slot_type = match &var_type {
+                    Type::Array { ty, lens } => {
+                        if lens.len() == 1 {
+                            (**ty).clone()
+                        } else {
+                            Type::Array {
+                                ty: ty.clone(),
+                                lens: Vec::from(&lens[1..]),
+                            }
+                        }
+                    }
+                    _ => unreachable!(),
+                };
+
+                if expr.resolved_ty != slot_type {
+                    self.report_error(
+                        format!(
+                            "cannot assign '{}' to slot of type '{}'",
+                            expr.resolved_ty, var_type
+                        ),
+                        filename,
+                        node.start,
+                        node.end,
+                    );
+                }
+
+                node.resolved_ty = slot_type;
+            } else {
+                self.report_error(
+                    format!("symbol '{}' is undefined", name),
+                    filename,
+                    var.start,
+                    var.end,
+                );
+
+                self.annotate_node(expr, filename);
             }
         }
     }

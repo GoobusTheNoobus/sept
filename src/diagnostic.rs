@@ -41,6 +41,11 @@ pub fn report_compilation_error(diagnostics: &[Diagnostic], source: &str) {
     }
 }
 
+/// reports a post compilation linking error
+pub fn report_linking_error(msg: &str) {
+    println!("{BOLD}{RED}error{RESET}: {LIGHT_GRAY}{msg}{RESET}");
+}
+
 /// emits one formatted diagnostic and its source location.
 fn emit_diagnostic(message: &str, filename: &str, start: usize, end: usize, source: &str) {
     let (start_row, start_col) = get_location(source, start);

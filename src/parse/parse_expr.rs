@@ -26,10 +26,7 @@ impl Parser {
             self.next();
 
             match lhs.kind {
-                ASTKind::Identifier {
-                    name: _,
-                    symbol_idx: _,
-                } => {}
+                ASTKind::Identifier { .. } | ASTKind::SubscriptExpression { .. } => {}
                 _ => {
                     self.diagnostics.push(Diagnostic::new(
                         "invalid left-hand-side of assignment".to_string(),

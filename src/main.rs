@@ -81,6 +81,10 @@ fn main() -> ExitCode {
                 );
                 ExitCode::FAILURE
             }
+            Err(septc::EvaluationError::LinkingError(error)) => {
+                septc::diagnostic::report_linking_error(&error);
+                ExitCode::FAILURE
+            }
         }
     }
 }
