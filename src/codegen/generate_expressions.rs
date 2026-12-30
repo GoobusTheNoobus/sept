@@ -69,22 +69,29 @@ impl<'ctx> CodeGenerator<'ctx> {
                 self.generate_binary(lhs, rhs, *op, &node.resolved_ty, symbols)
             }
             ASTKind::VarAssignmentExpression { var, expr } => {
-                let idx = match &var.kind {
-                    ASTKind::Identifier {
-                        symbol_idx: Some(idx),
-                        ..
-                    } => *idx,
-                    _ => return Err(CodeGenError::new("invalid assignment target")),
-                };
-                let value = self.generate_expr_ir(expr, symbols)?;
-                let pointer = *self
-                    .variables
-                    .get(&idx)
-                    .ok_or_else(|| CodeGenError::new("unknown variable storage"))?;
-                self.builder
-                    .build_store(pointer, value)
-                    .map_err(|err| CodeGenError::new(err.to_string()))?;
-                Ok(value)
+                if let ASTKind::Identifier { symbol_idx, .. } = &var.kind {
+                    let pointer = *self
+                        .variables
+                        .get(&symbol_idx.unwrap())
+                        .ok_or_else(|| CodeGenError::new("unknown variable storage"))?;
+                    let value = self.generate_expr_ir(expr, symbols)?;
+                    self.builder
+                        .build_store(pointer, value)
+                        .map_err(|err| CodeGenError::new(err.to_string()))?;
+
+                    Ok(value)
+                } else if let ASTKind::SubscriptExpression { expr: array, index } = &var.kind {
+                    let pointer = self.generate_subscript_pointer(array, index, symbols)?;
+                    let value = self.generate_expr_ir(expr, symbols)?;
+
+                    self.builder
+                        .build_store(pointer, value)
+                        .map_err(|err| CodeGenError::new(err.to_string()))?;
+
+                    Ok(value)
+                } else {
+                    unreachable!()
+                }
             }
             ASTKind::FunctionCall { expr, params } => {
                 self.generate_function_call(expr, params, &node.resolved_ty, symbols)
@@ -399,7 +406,7 @@ impl<'ctx> CodeGenerator<'ctx> {
         }
     }
 
-    fn generate_subscript_pointer(
+    pub(super) fn generate_subscript_pointer(
         &mut self,
         expr: &ASTNode,
         index: &ASTNode,
