@@ -50,6 +50,20 @@ Running:
 ./target/release/septc
 ```
 
+## How to install
+
+Linux/MacOS:
+
+```bash
+./install.sh
+```
+
+Windihs:
+
+```pwsh
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
 ## Usage
 
 ```
