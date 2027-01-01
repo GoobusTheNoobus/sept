@@ -60,6 +60,28 @@ impl Sema {
             self.annotate_node(node, &program.filename);
         }
 
+        if self
+            .symbols
+            .iter()
+            .find(|x| {
+                x.name == "main"
+                    && x.global
+                    && x.ty
+                        == Type::Function {
+                            return_ty: Box::new(Type::Integer),
+                            param_types: vec![],
+                        }
+            })
+            .is_none()
+        {
+            self.diagnostics.push(Diagnostic::new(
+                "missing entry point function `main` which must be of type 'int' and take no parameters".to_string(),
+                &program.filename,
+                program.nodes.last().unwrap().end,
+                program.nodes.last().unwrap().end,
+            ));
+        }
+
         if self.diagnostics.is_empty() {
             Ok(self.symbols.clone())
         } else {
