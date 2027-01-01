@@ -5,4 +5,3 @@
 pub mod generate_expressions;
 pub mod generate_statements;
 pub mod generator;
-pub mod generator_tests;

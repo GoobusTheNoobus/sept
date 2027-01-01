@@ -1,0 +1,8 @@
+external fn puts(s: *u8) -> i32;
+
+pub fn main() -> i32 {
+    var message = "Hello world!";
+    puts(message.bytes());
+
+    return 0;
+}
