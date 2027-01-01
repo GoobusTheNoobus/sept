@@ -30,7 +30,6 @@ impl Parser {
         match self.peek().kind {
             TokenKind::KeywordWhile => self.parse_while(),
             TokenKind::KeywordIf => self.parse_if(),
-            TokenKind::KeywordLog => self.parse_log(),
             TokenKind::KeywordVar | TokenKind::KeywordCon => self.parse_var_declaration(),
             TokenKind::LeftBrace => self.parse_block(),
             TokenKind::KeywordReturn => self.parse_return(),
@@ -185,21 +184,6 @@ impl Parser {
         let end = self.pos;
 
         ASTNode::conditional(expr, block, else_block, start, end, self.next_id())
-    }
-
-    /// parses a log statement.
-    fn parse_log(&mut self) -> ASTNode {
-        let start = self.pos;
-
-        // consume 'log'
-        self.next();
-
-        let expr = self.parse_expr();
-        let end = self.pos;
-
-        self.expect_semicolon();
-
-        ASTNode::log(expr, start, end, self.next_id())
     }
 
     /// parses a return statement.

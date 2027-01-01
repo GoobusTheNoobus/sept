@@ -112,7 +112,6 @@ impl Sema {
                 self.annotate_binary_expression(node, lhs, rhs, op, filename)
             }
             ASTKind::Block { nodes } => self.annotate_block(nodes, filename),
-            ASTKind::LogStatement { expr } => self.annotate_log_statement(expr, filename),
             ASTKind::Conditional {
                 condition,
                 if_block,

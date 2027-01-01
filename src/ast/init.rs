@@ -55,19 +55,6 @@ impl ASTNode {
         }
     }
 
-    /// creates a log statement AST node.
-    pub fn log(expr: ASTNode, start: usize, end: usize, node_id: usize) -> Self {
-        Self {
-            kind: ASTKind::LogStatement {
-                expr: Box::new(expr),
-            },
-            start,
-            end,
-            node_id,
-            resolved_ty: Type::Nope,
-        }
-    }
-
     /// creates a function call AST node.
     pub fn func_call(
         expr: ASTNode,

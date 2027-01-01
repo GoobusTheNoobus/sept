@@ -1,7 +1,6 @@
 //! codegen submodule - provides helper functions for generating IR for statements
 
 use inkwell::{
-    AddressSpace,
     types::{BasicMetadataTypeEnum, BasicTypeEnum},
     values::BasicValueEnum,
 };
@@ -17,41 +16,6 @@ use crate::{
 };
 
 impl<'ctx> CodeGenerator<'ctx> {
-    fn generate_log(&mut self, expr: &ASTNode, symbols: &[Symbol]) -> Result<(), CodeGenError> {
-        let value = self.generate_expr_ir(expr, symbols)?;
-        let format = match expr.resolved_ty {
-            Type::Integer => "%d\n",
-            Type::Float => "%f\n",
-            Type::Boolean => "%d\n",
-            Type::String => "%s\n",
-            _ => return Err(CodeGenError::new("cannot log this type")),
-        };
-
-        let format_ptr = self.generate_string(format)?;
-        let printf_type = self.context.i32_type().fn_type(
-            &[self.context.ptr_type(AddressSpace::default()).into()],
-            true,
-        );
-        let printf = self.get_or_declare_function("printf", printf_type);
-
-        let argument: BasicValueEnum = match value {
-            BasicValueEnum::IntValue(value) if expr.resolved_ty == Type::Boolean => {
-                let widened = self
-                    .builder
-                    .build_int_z_extend(value, self.context.i32_type(), "boolint")
-                    .map_err(|err| CodeGenError::new(err.to_string()))?;
-                widened.into()
-            }
-            value => value,
-        };
-
-        self.builder
-            .build_call(printf, &[format_ptr.into(), argument.into()], "printf_call")
-            .map_err(|err| CodeGenError::new(err.to_string()))?;
-
-        Ok(())
-    }
-
     pub(super) fn declare_functions(
         &mut self,
         program: &ASTProgram,
@@ -233,10 +197,6 @@ impl<'ctx> CodeGenerator<'ctx> {
                     }
                     self.generate_stm_ir(child, symbols)?;
                 }
-            }
-
-            ASTKind::LogStatement { expr } => {
-                self.generate_log(expr, symbols)?;
             }
 
             ASTKind::VarDeclarationStatement { var, expr, .. } => {

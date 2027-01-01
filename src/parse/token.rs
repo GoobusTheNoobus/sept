@@ -12,7 +12,6 @@ pub enum TokenKind {
 
     KeywordVar,
     KeywordCon,
-    KeywordLog,
     KeywordIf,
     KeywordElse,
     KeywordWhile,

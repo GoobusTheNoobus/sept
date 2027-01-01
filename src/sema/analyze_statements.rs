@@ -2,7 +2,6 @@
 
 use crate::{
     ast::{ASTKind, ASTNode, TypeNameKind},
-    diagnostic::Diagnostic,
     parse::token::TokenKind,
     sema::{
         analysis::Sema,
@@ -42,32 +41,6 @@ impl Sema {
             self.annotate_node(node, filename);
         }
         self.scopes.pop();
-    }
-
-    /// annotates a log statement expression.
-    pub(super) fn annotate_log_statement(&mut self, expr: &mut ASTNode, filename: &str) {
-        self.annotate_node(expr, filename);
-
-        if expr.resolved_ty == Type::Nope {
-            return;
-        }
-
-        // check for unloggable types
-        match &expr.resolved_ty {
-            Type::Function {
-                return_ty: _,
-                param_types: _,
-            }
-            | Type::Array { ty: _, lens: _ } => {
-                self.diagnostics.push(Diagnostic::new(
-                    format!("cannot log expression of type '{}'", expr.resolved_ty),
-                    filename,
-                    expr.start,
-                    expr.end,
-                ));
-            }
-            _ => {}
-        }
     }
 
     /// annotates a conditional statement.

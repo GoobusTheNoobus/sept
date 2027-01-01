@@ -46,9 +46,6 @@ pub enum ASTKind {
         expr: Box<ASTNode>,
         index: Box<ASTNode>,
     },
-    LogStatement {
-        expr: Box<ASTNode>,
-    },
     Conditional {
         condition: Box<ASTNode>,
         if_block: Box<ASTNode>,

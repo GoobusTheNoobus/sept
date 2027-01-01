@@ -385,8 +385,6 @@ impl Lexer {
             kind = TokenKind::KeywordVar;
         } else if text == "con" {
             kind = TokenKind::KeywordCon;
-        } else if text == "log" {
-            kind = TokenKind::KeywordLog;
         } else if text == "if" {
             kind = TokenKind::KeywordIf;
         } else if text == "else" {
