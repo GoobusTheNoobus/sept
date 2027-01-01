@@ -393,8 +393,8 @@ impl Lexer {
             kind = TokenKind::KeywordElse;
         } else if text == "while" {
             kind = TokenKind::KeywordWhile;
-        } else if text == "func" {
-            kind = TokenKind::KeywordFunc;
+        } else if text == "fn" {
+            kind = TokenKind::KeywordFn;
         } else if text == "return" {
             kind = TokenKind::KeywordReturn;
         } else if text == "true" || text == "false" {

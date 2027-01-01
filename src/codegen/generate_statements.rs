@@ -120,7 +120,12 @@ impl<'ctx> CodeGenerator<'ctx> {
                     self.context.void_type().fn_type(&llvm_params, false)
                 };
 
-                let function = self.module.add_function(&(name + "$"), function_type, None);
+                let llvm_name = if name == "main" {
+                    "main".to_string()
+                } else {
+                    name + "$"
+                };
+                let function = self.module.add_function(&llvm_name, function_type, None);
                 self.functions.insert(symbol_idx, function);
             }
         }

@@ -2,7 +2,7 @@ con RUNS: int = 10000;
 con N: int = 1000;
 con MOD: int = 1000000007;
 
-func fib(n: int) -> int {
+fn fib(n: int) -> int {
     var a: int = 0;
     var b: int = 1;
 

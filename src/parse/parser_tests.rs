@@ -16,10 +16,19 @@ mod tests {
     /// tests annotated variable declarations.
     #[test]
     fn parses_variable_declaration_with_type_annotation() {
-        let ast = parse("con answer: int = 42;").unwrap();
+        let ast = parse("fn main() { con answer: int = 42; }").unwrap();
 
         assert_eq!(ast.nodes.len(), 1);
-        match &ast.nodes[0].kind {
+        let ASTKind::FunctionDefinition {
+            body: Some(body), ..
+        } = &ast.nodes[0].kind
+        else {
+            panic!("expected function definition");
+        };
+        let ASTKind::Block { nodes } = &body.kind else {
+            panic!("expected function block");
+        };
+        match &nodes[0].kind {
             ASTKind::VarDeclarationStatement {
                 var,
                 annotated_type,
@@ -49,10 +58,19 @@ mod tests {
     /// tests assignment expressions.
     #[test]
     fn parses_assignment_expression() {
-        let ast = parse("x = y + 2;").unwrap();
+        let ast = parse("fn foo() { x = y + 2; }").unwrap();
 
         assert_eq!(ast.nodes.len(), 1);
-        match &ast.nodes[0].kind {
+        let ASTKind::FunctionDefinition {
+            body: Some(body), ..
+        } = &ast.nodes[0].kind
+        else {
+            panic!("expected function definition");
+        };
+        let ASTKind::Block { nodes } = &body.kind else {
+            panic!("expected function block");
+        };
+        match &nodes[0].kind {
             ASTKind::VarAssignmentExpression { var, expr } => {
                 match &var.kind {
                     ASTKind::Identifier { name, .. } => assert_eq!(name, "x"),
@@ -67,9 +85,18 @@ mod tests {
     /// tests expression precedence.
     #[test]
     fn parses_expression_precedence() {
-        let ast = parse("1 + 2 * 3;").unwrap();
+        let ast = parse("fn main() { 1 + 2 * 3; }").unwrap();
 
-        match &ast.nodes[0].kind {
+        let ASTKind::FunctionDefinition {
+            body: Some(body), ..
+        } = &ast.nodes[0].kind
+        else {
+            panic!("expected function definition");
+        };
+        let ASTKind::Block { nodes } = &body.kind else {
+            panic!("expected function block");
+        };
+        match &nodes[0].kind {
             ASTKind::BinaryExpression { lhs, rhs, op } => {
                 assert_eq!(*op, TokenKind::Plus);
                 assert!(matches!(lhs.kind, ASTKind::Integer { value: 1 }));
@@ -85,12 +112,28 @@ mod tests {
         }
     }
 
+    /// top-level expressions are not statements and are rejected.
+    #[test]
+    fn reports_expression_at_top_level() {
+        let diagnostics = parse("1 + 2 * 3;").unwrap_err();
+        assert_eq!(diagnostics.len(), 1);
+    }
+
     /// tests conditional statements and blocks.
     #[test]
     fn parses_if_else_and_block() {
-        let ast = parse("if true { log 1; } else { log 2; }").unwrap();
+        let ast = parse("fn foo() { if true { log 1; } else { log 2; } }").unwrap();
 
-        match &ast.nodes[0].kind {
+        let ASTKind::FunctionDefinition {
+            body: Some(body), ..
+        } = &ast.nodes[0].kind
+        else {
+            panic!("expected function definition");
+        };
+        let ASTKind::Block { nodes } = &body.kind else {
+            panic!("expected function block");
+        };
+        match &nodes[0].kind {
             ASTKind::Conditional {
                 condition,
                 if_block,
@@ -110,9 +153,18 @@ mod tests {
     /// tests function-call parameter parsing.
     #[test]
     fn parses_function_call_parameters() {
-        let ast = parse("println(\"hello\", 3);").unwrap();
+        let ast = parse("fn main() { println(\"hello\", 3); }").unwrap();
 
-        match &ast.nodes[0].kind {
+        let ASTKind::FunctionDefinition {
+            body: Some(body), ..
+        } = &ast.nodes[0].kind
+        else {
+            panic!("expected function definition");
+        };
+        let ASTKind::Block { nodes } = &body.kind else {
+            panic!("expected function block");
+        };
+        match &nodes[0].kind {
             ASTKind::FunctionCall { expr, params } => {
                 assert!(matches!(expr.kind, ASTKind::Identifier { .. }));
                 assert_eq!(params.len(), 2);
@@ -126,7 +178,7 @@ mod tests {
     /// tests missing-semicolon diagnostics.
     #[test]
     fn reports_missing_semicolon() {
-        let diagnostics = parse("var x = 1").unwrap_err();
+        let diagnostics = parse("fn main() { var x = 1 }").unwrap_err();
         assert!(!diagnostics.is_empty());
     }
 }

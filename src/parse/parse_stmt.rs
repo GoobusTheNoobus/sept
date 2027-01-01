@@ -7,10 +7,27 @@ use crate::parse::parser::Parser;
 use crate::parse::token::TokenKind;
 
 impl Parser {
-    /// parses a statement at the current token.
+    /// parses a top level declaration (syntax is limited at the top level)
+    pub(super) fn parse_top_level(&mut self) -> ASTNode {
+        match self.peek().kind {
+            TokenKind::KeywordFn => self.parse_fn(),
+            TokenKind::KeywordCon => self.parse_var_declaration(),
+            _ => {
+                let stm = self.parse_statement();
+                self.diagnostics.push(Diagnostic::new(
+                    "this syntax is not allowed at top level".to_string(),
+                    &self.filename,
+                    stm.start,
+                    stm.end,
+                ));
+                stm
+            }
+        }
+    }
+
+    /// parses a statement at the current token (must be inside function).
     pub(super) fn parse_statement(&mut self) -> ASTNode {
         match self.peek().kind {
-            TokenKind::KeywordFunc => self.parse_func(),
             TokenKind::KeywordWhile => self.parse_while(),
             TokenKind::KeywordIf => self.parse_if(),
             TokenKind::KeywordLog => self.parse_log(),
@@ -26,10 +43,10 @@ impl Parser {
     }
 
     /// parses a function definition.
-    fn parse_func(&mut self) -> ASTNode {
+    fn parse_fn(&mut self) -> ASTNode {
         let start = self.pos;
 
-        // consume 'func'
+        // consume 'fn'
         self.next();
 
         let func = self.parse_primary();

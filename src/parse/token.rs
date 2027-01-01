@@ -16,7 +16,7 @@ pub enum TokenKind {
     KeywordIf,
     KeywordElse,
     KeywordWhile,
-    KeywordFunc,
+    KeywordFn,
     KeywordReturn,
 
     Plus,

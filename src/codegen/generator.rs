@@ -14,7 +14,7 @@ use inkwell::{
 };
 
 use crate::{
-    ast::{ASTKind, program::ASTProgram},
+    ast::program::ASTProgram,
     sema::{sema_type::Type, symbol::Symbol},
 };
 
@@ -91,28 +91,6 @@ impl<'ctx> CodeGenerator<'ctx> {
         self.declare_panic_functions()?;
         self.generate_global_declarations(symbols)?;
 
-        let main_type = self.context.i32_type().fn_type(&[], false);
-        let main = self.module.add_function("main", main_type, None);
-        let entry = self.context.append_basic_block(main, "entry");
-        self.builder.position_at_end(entry);
-        self.current_function = Some(main);
-
-        for node in &program.nodes {
-            if !matches!(node.kind, ASTKind::FunctionDefinition { .. }) {
-                self.generate_stm_ir(node, symbols)?;
-            }
-        }
-
-        if self
-            .current_block()
-            .is_some_and(|block| !self.basic_block_is_terminated(block))
-        {
-            self.builder
-                .build_return(Some(&self.context.i32_type().const_int(0, false)))
-                .map_err(|err| CodeGenError::new(err.to_string()))?;
-        }
-
-        self.current_function = None;
         self.generate_function_bodies(program, symbols)
     }
 

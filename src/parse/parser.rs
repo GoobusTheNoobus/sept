@@ -52,7 +52,7 @@ impl Parser {
         let mut ast = ASTProgram::new(&self.filename, &self.source);
 
         while !self.end() {
-            let stm = self.parse_statement();
+            let stm = self.parse_top_level();
 
             ast.nodes.push(stm);
         }
