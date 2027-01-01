@@ -41,7 +41,12 @@ impl Parser {
             let start = lhs.start;
             let end = rhs.end;
 
-            ASTNode::var_assignment(lhs, rhs, start, end, self.next_id())
+            ASTNode::new(
+                ASTKind::var_assignment(lhs, rhs),
+                start,
+                end,
+                self.next_id(),
+            )
         } else {
             lhs
         }
@@ -58,7 +63,7 @@ impl Parser {
             let rhs = self.parse_logical_and();
             let end = rhs.end;
 
-            lhs = ASTNode::binary(lhs, rhs, op, start, end, self.next_id());
+            lhs = ASTNode::new(ASTKind::binary(lhs, rhs, op), start, end, self.next_id());
         }
 
         lhs
@@ -75,7 +80,7 @@ impl Parser {
             let rhs = self.parse_equality();
             let end = rhs.end;
 
-            lhs = ASTNode::binary(lhs, rhs, op, start, end, self.next_id());
+            lhs = ASTNode::new(ASTKind::binary(lhs, rhs, op), start, end, self.next_id());
         }
 
         lhs
@@ -95,7 +100,7 @@ impl Parser {
             let rhs = self.parse_relational();
             let end = rhs.end;
 
-            lhs = ASTNode::binary(lhs, rhs, op, start, end, self.next_id());
+            lhs = ASTNode::new(ASTKind::binary(lhs, rhs, op), start, end, self.next_id());
         }
 
         lhs
@@ -117,7 +122,7 @@ impl Parser {
             let rhs = self.parse_add();
             let end = rhs.end;
 
-            lhs = ASTNode::binary(lhs, rhs, op, start, end, self.next_id());
+            lhs = ASTNode::new(ASTKind::binary(lhs, rhs, op), start, end, self.next_id());
         }
 
         lhs
@@ -136,7 +141,7 @@ impl Parser {
             let rhs = self.parse_multi();
             let end = rhs.end;
 
-            lhs = ASTNode::binary(lhs, rhs, op, start, end, self.next_id());
+            lhs = ASTNode::new(ASTKind::binary(lhs, rhs, op), start, end, self.next_id());
         }
 
         lhs
@@ -157,7 +162,7 @@ impl Parser {
             let rhs = self.parse_unary();
             let end = rhs.end;
 
-            lhs = ASTNode::binary(lhs, rhs, op, start, end, self.next_id());
+            lhs = ASTNode::new(ASTKind::binary(lhs, rhs, op), start, end, self.next_id());
         }
 
         lhs
@@ -175,7 +180,7 @@ impl Parser {
             let expr = self.parse_postfix();
             let end = expr.end;
 
-            ASTNode::unary(expr, op, start, end, self.next_id())
+            ASTNode::new(ASTKind::unary(expr, op), start, end, self.next_id())
         } else {
             self.parse_postfix()
         }
@@ -197,7 +202,7 @@ impl Parser {
                 let index = self.parse_expr();
                 self.expect(TokenKind::RightBracket, "']'");
                 let end = self.peek_previous().map_or(index.end, |token| token.end);
-                expr = ASTNode::subscript(expr, index, start, end, self.next_id());
+                expr = ASTNode::new(ASTKind::subscript(expr, index), start, end, self.next_id());
                 continue;
             }
 
@@ -219,7 +224,7 @@ impl Parser {
 
             let end = self.pos;
 
-            expr = ASTNode::func_call(expr, params, start, end, self.next_id())
+            expr = ASTNode::new(ASTKind::func_call(expr, params), start, end, self.next_id())
         }
 
         expr
@@ -231,8 +236,8 @@ impl Parser {
         let end = self.peek().end;
 
         match self.peek().kind {
-            TokenKind::Integer => ASTNode::int(
-                match self.next().text.parse::<i32>() {
+            TokenKind::Integer => ASTNode::new(
+                ASTKind::int(match self.next().text.parse::<i32>() {
                     Ok(int) => int,
                     Err(_) => {
                         self.diagnostics.push(Diagnostic::new(
@@ -243,14 +248,14 @@ impl Parser {
                         ));
                         0
                     }
-                },
+                }),
                 start,
                 end,
                 self.next_id(),
             ),
 
-            TokenKind::Float => ASTNode::float(
-                match self.next().text.parse::<f64>() {
+            TokenKind::Float => ASTNode::new(
+                ASTKind::float(match self.next().text.parse::<f64>() {
                     Ok(float) => float,
                     Err(_) => {
                         self.diagnostics.push(Diagnostic::new(
@@ -261,16 +266,21 @@ impl Parser {
                         ));
                         0.0
                     }
-                },
+                }),
                 start,
                 end,
                 self.next_id(),
             ),
 
-            TokenKind::String => ASTNode::string(&self.next().text, start, end, self.next_id()),
+            TokenKind::String => ASTNode::new(
+                ASTKind::string(&self.next().text),
+                start,
+                end,
+                self.next_id(),
+            ),
 
-            TokenKind::Boolean => ASTNode::boolean(
-                match self.next().text.parse::<bool>() {
+            TokenKind::Boolean => ASTNode::new(
+                ASTKind::boolean(match self.next().text.parse::<bool>() {
                     Ok(b) => b,
                     Err(_) => {
                         self.diagnostics.push(Diagnostic::new(
@@ -281,15 +291,18 @@ impl Parser {
                         ));
                         false
                     }
-                },
+                }),
                 start,
                 end,
                 self.next_id(),
             ),
 
-            TokenKind::Identifier => {
-                ASTNode::identifier(&self.next().text, start, end, self.next_id())
-            }
+            TokenKind::Identifier => ASTNode::new(
+                ASTKind::identifier(&self.next().text),
+                start,
+                end,
+                self.next_id(),
+            ),
 
             TokenKind::LeftParenth => {
                 self.next();
@@ -313,7 +326,7 @@ impl Parser {
                 }
                 self.expect(TokenKind::RightBracket, "']'");
                 let end = self.peek_previous().map_or(start, |token| token.end);
-                ASTNode::array_literal(elements, start, end, self.next_id())
+                ASTNode::new(ASTKind::array_literal(elements), start, end, self.next_id())
             }
 
             _ => {
@@ -325,7 +338,7 @@ impl Parser {
                     start,
                     end,
                 ));
-                ASTNode::error(start, end, self.next_id())
+                ASTNode::new(ASTKind::Error, start, end, self.next_id())
             }
         }
     }
@@ -344,7 +357,7 @@ impl Parser {
             ));
 
             self.next();
-            return ASTNode::error(token.start, token.end, self.next_id());
+            return ASTNode::new(ASTKind::Error, token.start, token.end, self.next_id());
         }
 
         self.next();
@@ -368,6 +381,6 @@ impl Parser {
 
         let end = self.peek_previous().unwrap().end;
 
-        ASTNode::type_name(ty_kind, start, end, self.next_id())
+        ASTNode::new(ASTKind::type_name(ty_kind), start, end, self.next_id())
     }
 }

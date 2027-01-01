@@ -69,7 +69,7 @@ pub enum ASTKind {
     },
     FunctionCall {
         expr: Box<ASTNode>,
-        params: Vec<Box<ASTNode>>,
+        params: Vec<ASTNode>,
     },
     FunctionDefinition {
         expr: Box<ASTNode>,

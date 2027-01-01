@@ -302,7 +302,7 @@ impl Sema {
         &mut self,
         node: &mut ASTNode,
         expr: &mut ASTNode,
-        params: &mut [Box<ASTNode>],
+        params: &mut [ASTNode],
         filename: &str,
     ) {
         self.annotate_node(expr, filename);

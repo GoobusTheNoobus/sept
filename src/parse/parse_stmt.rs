@@ -96,11 +96,8 @@ impl Parser {
 
         let end = self.pos;
 
-        ASTNode::func_def(
-            func,
-            params,
-            return_annotated_ty,
-            body,
+        ASTNode::new(
+            ASTKind::func_def(func, params, return_annotated_ty, body),
             start,
             end,
             self.next_id(),
@@ -137,7 +134,12 @@ impl Parser {
             ));
 
             let end = self.pos;
-            ASTNode::func_param(param, ASTNode::error(0, 0, 0), start, end, self.next_id())
+            ASTNode::new(
+                ASTKind::func_param(param, ASTNode::new(ASTKind::Error, 0, 0, 0)),
+                start,
+                end,
+                self.next_id(),
+            )
         } else {
             self.next();
 
@@ -145,7 +147,12 @@ impl Parser {
 
             let end = self.pos;
 
-            ASTNode::func_param(param, annotated_type, start, end, self.next_id())
+            ASTNode::new(
+                ASTKind::func_param(param, annotated_type),
+                start,
+                end,
+                self.next_id(),
+            )
         }
     }
 
@@ -161,7 +168,7 @@ impl Parser {
 
         let end = self.pos;
 
-        ASTNode::while_loop(expr, block, start, end, self.next_id())
+        ASTNode::new(ASTKind::while_loop(expr, block), start, end, self.next_id())
     }
 
     /// parses a conditional statement.
@@ -183,7 +190,12 @@ impl Parser {
 
         let end = self.pos;
 
-        ASTNode::conditional(expr, block, else_block, start, end, self.next_id())
+        ASTNode::new(
+            ASTKind::conditional(expr, block, else_block),
+            start,
+            end,
+            self.next_id(),
+        )
     }
 
     /// parses a return statement.
@@ -195,7 +207,7 @@ impl Parser {
         if self.peek().kind == TokenKind::Semicolon {
             let end = self.peek().end;
             self.next();
-            return ASTNode::return_stm(None, start, end, self.next_id());
+            return ASTNode::new(ASTKind::return_stm(None), start, end, self.next_id());
         }
 
         let expr = self.parse_expr();
@@ -203,7 +215,7 @@ impl Parser {
         let end = self.peek().end;
         self.expect_semicolon();
 
-        ASTNode::return_stm(Some(expr), start, end, self.next_id())
+        ASTNode::new(ASTKind::return_stm(Some(expr)), start, end, self.next_id())
     }
 
     /// parses a variable declaration.
@@ -245,13 +257,18 @@ impl Parser {
 
         self.expect_semicolon();
 
-        ASTNode::var_declaration(left, ty, right, constant, start, end, self.next_id())
+        ASTNode::new(
+            ASTKind::var_declaration(left, ty, right, constant),
+            start,
+            end,
+            self.next_id(),
+        )
     }
 
     /// parses a block of statements.
     fn parse_block(&mut self) -> ASTNode {
         // we don't know the end yet
-        let mut block = ASTNode::block(self.pos, 0, self.next_id());
+        let mut block = ASTNode::new(ASTKind::block(), self.pos, 0, self.next_id());
 
         self.next();
 

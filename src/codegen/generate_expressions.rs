@@ -94,7 +94,7 @@ impl<'ctx> CodeGenerator<'ctx> {
                 }
             }
             ASTKind::FunctionCall { expr, params } => {
-                self.generate_function_call(expr, params, &node.resolved_ty, symbols)
+                self.generate_function_call(expr, params.as_slice(), &node.resolved_ty, symbols)
             }
             _ => Err(CodeGenError::new(format!(
                 "unsupported expression kind: {:?}",
@@ -299,7 +299,7 @@ impl<'ctx> CodeGenerator<'ctx> {
     fn generate_function_call(
         &mut self,
         expr: &ASTNode,
-        params: &[Box<ASTNode>],
+        params: &[ASTNode],
         result_type: &Type,
         symbols: &[Symbol],
     ) -> Result<BasicValueEnum<'ctx>, CodeGenError> {
