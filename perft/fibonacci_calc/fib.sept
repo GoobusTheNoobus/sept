@@ -18,12 +18,17 @@ fn fib(n: int) -> int {
     return a;
 }
 
-var checksum: int = 0;
+fn main() {
+    var checksum: int = 0;
 
-var i: int = 0;
-while (i < RUNS) {
-    checksum = (checksum + fib(N)) % MOD;
-    i = i + 1;
+    var i: int = 0;
+    while (i < RUNS) {
+        checksum = (checksum + fib(N)) % MOD;
+        log checksum;
+        i = i + 1;
+    }
+
+    // log checksum;
 }
 
-log checksum;
+
